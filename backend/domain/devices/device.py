@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from abc import ABC, abstractmethod
 
-from .errors import ValidationError
+from backend.domain.errors import ValidationError
 
 _ID_PATTERN = re.compile(r"[A-Za-z]{3}[0-9]{5}")
 
@@ -47,8 +47,8 @@ def _validate_hours(values) -> tuple:
     return tuple(values)  # tuple = immutable (replaces Java's .clone())
 
 
-class Equipment(ABC):
-    #Common data. It is abstract: only MechanicalEquipment or ElectricalEquipment are created.
+class Device(ABC):
+    # Common data. It is abstract: only MechanicalDevice or ElectricalDevice are created.
 
     type = ""       # key used by the API ("mechanical" / "electrical")
     label = ""      # text to display
@@ -82,60 +82,4 @@ class Equipment(ABC):
         """Text with the specific data for the type (classification or consumption)."""
 
 
-class MechanicalEquipment(Equipment):
-    type = "mechanical"
-    label = "Mechanical"
 
-    def __init__(self, id, hours_per_day, initial_cost_price, classification):
-        super().__init__(id, hours_per_day, initial_cost_price)
-        if not isinstance(classification, str) or classification.strip().upper() not in CLASSIFICATIONS:
-            raise ValidationError("Classification must be A, B, or C.")
-        self._classification = classification.strip().upper()
-
-    @property
-    def classification(self) -> str:
-        return self._classification
-
-    def calculate_final_price(self, hourly_rate: float) -> float:
-        # initial cost + 5% of (total hours * hourly rate)
-        return self.initial_cost_price + 0.05 * self.total_hours() * hourly_rate
-
-    def details(self) -> str:
-        return f"Classification {self._classification}"
-
-
-class ElectricalEquipment(Equipment):
-    type = "electrical"
-    label = "Electrical"
-
-    def __init__(self, id, hours_per_day, initial_cost_price, consumption_kw_h):
-        super().__init__(id, hours_per_day, initial_cost_price)
-        if not _is_number(consumption_kw_h) or not (0 <= consumption_kw_h <= MAX_CONSUMPTION):
-            raise ValidationError(f"Consumption Kw/h must be between 0 and {MAX_CONSUMPTION}.")
-        self._consumption = float(consumption_kw_h)
-
-    @property
-    def consumption_kw_h(self) -> float:
-        return self._consumption
-
-    def calculate_final_price(self, hourly_rate: float) -> float:
-        # initial cost + 6% of (total hours * consumption); the rate is not involved
-        return self.initial_cost_price + 0.06 * self.total_hours() * self._consumption
-
-    def details(self) -> str:
-        return f"Consumption {self._consumption} Kw/h"
-
-
-def create_equipment(equipment_type, id, hours_per_day, initial_cost_price,
-                     classification=None, consumption_kw_h=None) -> Equipment:
-    """Factory: chooses the class based on the type (what the 'Type' JComboBox did)."""
-    equipment_type = str(equipment_type).strip().lower()
-    if equipment_type == "mechanical":
-        if classification is None:
-            raise ValidationError("Classification is mandatory for mechanical equipment.")
-        return MechanicalEquipment(id, hours_per_day, initial_cost_price, classification)
-    if equipment_type == "electrical":
-        if consumption_kw_h is None:
-            raise ValidationError("Consumption Kw/h is mandatory for electrical equipment.")
-        return ElectricalEquipment(id, hours_per_day, initial_cost_price, consumption_kw_h)
-    raise ValidationError("Type must be 'mechanical' or 'electrical'.")

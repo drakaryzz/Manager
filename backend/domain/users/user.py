@@ -1,15 +1,18 @@
 from __future__ import annotations
 
+import hashlib
 import hmac
 import os
-
-from .crypto import derive_key
 
 ADMIN = "admin"
 
 
+def derive_key(password: str, salt: bytes) -> bytes:
+    return hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, 100_000)
+
+
 class User:
-    """Stores a HASH of the password with salt, never the plain-text password."""
+    #Stores a HASH of the password with salt, never the plain-text password.
 
     def __init__(self, name: str, password: str):
         self.name = name

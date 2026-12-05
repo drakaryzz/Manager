@@ -3,9 +3,9 @@ from __future__ import annotations
 import re
 import time
 
-from .crypto import derive_key
-from .errors import Conflict, AuthenticationError, ValidationError, NotFound
-from .user import ADMIN, User
+from backend.infrastructure.security.crypto import derive_key
+from backend.domain.errors import Conflict, AuthenticationError, ValidationError, NotFound
+from backend.domain.users.user import ADMIN, User
 
 MAX_ATTEMPTS = 3           # same as in TVentanaLogin
 LOCK_SECONDS = 300         # after 3 failures, 5 minutes locked out
@@ -16,19 +16,25 @@ class UserManager:
     def __init__(self, clock=time.monotonic):
         self._clock = clock
         self._users: list[User] = []
-        self._failures: dict[str, list] = {}   # name -> [failures, locked_until]
+        self._failures: dict[str, list] = {}   # normalized name -> [failures, locked_until]
         # Initial users (change these passwords before real deployment)
         self.add("admin", "admin")
         self.add("taller", "prueba")
 
+    @staticmethod
+    def _key(name) -> str:
+        # Single rule for comparing names: case-insensitive
+        return str(name).strip().lower()
+
     # ---------- authentication ----------
     def authenticate(self, name: str, password: str) -> User:
         now = self._clock()
-        state = self._failures.get(name)
+        key = self._key(name)
+        state = self._failures.get(key)
         if state and state[1] > now:
             raise AuthenticationError("Too many failed attempts. Please try again later.")
 
-        user = next((u for u in self._users if u.name == name), None)
+        user = self._find(name)
         if user is not None:
             is_valid = user.verify_password(password)
         else:
@@ -38,12 +44,12 @@ class UserManager:
             is_valid = False
 
         if is_valid:
-            self._failures.pop(name, None)
+            self._failures.pop(key, None)
             return user
 
         if len(self._failures) > 10_000:   # cap so the dict cannot grow without limit
             self._failures.clear()
-        state = self._failures.setdefault(name, [0, 0.0])
+        state = self._failures.setdefault(key, [0, 0.0])
         state[0] += 1
         if state[0] >= MAX_ATTEMPTS:
             state[0] = 0
@@ -58,7 +64,8 @@ class UserManager:
         return any(u is user for u in self._users)
 
     def _find(self, name: str):
-        return next((u for u in self._users if u.name.lower() == str(name).lower()), None)
+        key = self._key(name)
+        return next((u for u in self._users if u.name.lower() == key), None)
 
     @staticmethod
     def _validate_name(name) -> None:
@@ -94,7 +101,11 @@ class UserManager:
         other = self._find(new_name)
         if other is not None and other is not u:
             raise Conflict(f"User {new_name} already exists.")
+        old_key = self._key(u.name)
         u.name = new_name
+        if self._key(new_name) != old_key:
+            # Failed attempts / lockout belonged to the old name
+            self._failures.pop(old_key, None)
         if password_changes:
             u.change_password(new_password)
         return u
@@ -106,3 +117,4 @@ class UserManager:
         if u.is_admin:
             raise ValidationError("The admin user cannot be deleted.")
         self._users.remove(u)
+        self._failures.pop(self._key(u.name), None)
