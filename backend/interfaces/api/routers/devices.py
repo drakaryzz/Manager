@@ -24,7 +24,6 @@ def _to_out(device: Device) -> DeviceOut:
 
 @router.post("", response_model=DeviceOut, status_code=status.HTTP_201_CREATED)
 def create_device(payload: DeviceCreate, repo=Depends(get_device_repository)):
-    # The factory validates everything and may raise ValidationError (-> 422)
     device = build_device(
         device_type=payload.device_type,
         id=payload.id,
@@ -33,13 +32,15 @@ def create_device(payload: DeviceCreate, repo=Depends(get_device_repository)):
         classification=payload.classification,
         consumption_kw_h=payload.consumption_kw_h,
     )
-
-    # Check duplicates with the normalized id (device.id), not payload.id
     if repo.get(device.id) is not None:
         raise HTTPException(status_code=409, detail="Device already exists")
-
     repo.add(device)
     return _to_out(device)
+
+
+@router.get("", response_model=list[DeviceOut])
+def list_devices(repo=Depends(get_device_repository)):
+    return [_to_out(d) for d in repo.list_all()]
 
 
 @router.get("/{device_id}", response_model=DeviceOut)
