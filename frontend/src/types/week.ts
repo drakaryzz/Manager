@@ -1,10 +1,10 @@
 import type { Equipment } from "./equipment";
 
-export type WeekStatus = "open" | "close";
-export interface week {
+export type WeekStatus = "open" | "closed";
+export interface Week {
   id: string;
   startDate: string;
   endDate: string;
   status: WeekStatus;
-  equipmentlist: Equipment[];
+  equipmentList: Equipment[];
 }

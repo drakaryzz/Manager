@@ -1,4 +1,4 @@
-import type { LoginCredentials } from "@/features/auth/authTypes.ts";
+import type { LoginCredentials } from "@/features/auth/authTypes";
 import { LoginForm } from "@/features/auth/LoginForm";
 
 interface LoginPageProps {

@@ -11,10 +11,19 @@ export const DEMO_ADMIN_CREDENTIALS: LoginCredentials = {
 // Valida las credenciales básicas y crea la sesión del administrador
 export function loginAdmin(credentials: LoginCredentials): AdminSession {
   const cleanUsername = credentials.username.trim();
-  const cleanPassword = credentials.password.trim();
+  const password = credentials.password;
 
-  if (!cleanUsername || !cleanPassword) {
+  if (!cleanUsername || !password) {
     throw new Error("Debes ingresar tu usuario y contraseña.");
+  }
+  const isValidName = cleanUsername === DEMO_ADMIN_CREDENTIALS.username;
+  const isValidPassword = password === DEMO_ADMIN_CREDENTIALS.password;
+
+  if (!isValidName) {
+    throw new Error("Usuario incorrecto.");
+  }
+  if (!isValidPassword) {
+    throw new Error("Contraseña incorrecta.");
   }
 
   const session: AdminSession = {

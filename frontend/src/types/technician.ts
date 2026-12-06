@@ -1,4 +1,4 @@
-export interface technician {
+export interface Technician {
   id: string;
   name: string;
   lastName: string;

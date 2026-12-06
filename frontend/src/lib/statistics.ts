@@ -1,7 +1,7 @@
 import type { DayOfWeek, Equipment } from "@/types/equipment";
 import { calculateEquipmentPrice, calculateTotalHours } from "./pricing";
-import type { technician } from "@/types/technician";
-import type { week } from "@/types/week";
+import type { Technician } from "@/types/technician";
+import type { Week } from "@/types/week";
 
 export type EquipmentType = Equipment["type"];
 
@@ -192,7 +192,7 @@ export function calculateDailyLoadSummary(
 
 export function calculateTechnicianLoad(
   equipmentList: readonly Equipment[],
-  technicians: readonly technician[],
+  technicians: readonly Technician[],
 ): TechnicianLoadStats[] {
   const hoursByTechnician: Record<string, number> = {};
 
@@ -220,22 +220,22 @@ export function calculateTechnicianLoad(
 }
 
 export function calculateWeeklyStatistics(
-  week: week,
+  week: Week,
   workshopHourlyRate: number,
-  technicians: readonly technician[],
+  technicians: readonly Technician[],
 ): WeeklyStatistics {
-  const { equipmentlist } = week;
-  const lowestHours = getLowestHoursEquipment(equipmentlist);
-  const dailySummary = calculateDailyLoadSummary(equipmentlist);
+  const { equipmentList } = week;
+  const lowestHours = getLowestHoursEquipment(equipmentList);
+  const dailySummary = calculateDailyLoadSummary(equipmentList);
 
   return {
-    totalRevenue: calculateTotalRevenue(equipmentlist, workshopHourlyRate),
+    totalRevenue: calculateTotalRevenue(equipmentList, workshopHourlyRate),
     lowestHoursEquipmentIds: lowestHours.ids,
     lowestHoursValue: lowestHours.hours,
-    byType: calculateTypeComparison(equipmentlist, workshopHourlyRate),
+    byType: calculateTypeComparison(equipmentList, workshopHourlyRate),
     dailyLoad: dailySummary.dailyLoad,
     highestLoadDays: dailySummary.highestLoadDays,
     lowestLoadDays: dailySummary.lowestLoadDays,
-    technicianLoad: calculateTechnicianLoad(equipmentlist, technicians),
+    technicianLoad: calculateTechnicianLoad(equipmentList, technicians),
   };
 }

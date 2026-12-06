@@ -9,7 +9,7 @@ export type DayOfWeek =
 
 export type DailyHours = Record<DayOfWeek, number>;
 
-export type EquipamntStatus =
+export type EquipmentStatus =
   | "under_review"
   | "in_repair"
   | "ready_for_pickup"
@@ -22,19 +22,19 @@ interface BaseEquipment {
   intakeDate: string;
   deliveryDate?: string;
   initialCost: number;
-  status: EquipamntStatus;
+  status: EquipmentStatus;
   technicianId: string;
   dailyHours: DailyHours;
 }
 
-export interface MechanicalEquipament extends BaseEquipment {
+export interface MechanicalEquipment extends BaseEquipment {
   type: "mechanical";
   classification: MechanicalClassification;
 }
 
-export interface ElectricalEquipament extends BaseEquipment {
+export interface ElectricalEquipment extends BaseEquipment {
   type: "electrical";
   hourlyPowerConsumption: number;
 }
 
-export type Equipment = MechanicalEquipament | ElectricalEquipament;
+export type Equipment = MechanicalEquipment | ElectricalEquipment;
