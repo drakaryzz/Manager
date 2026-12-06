@@ -1,5 +1,5 @@
 # Manager
-
+[Leer en Español](README.es.md)
 Business management application written in **Python** with **FastAPI** on the backend and **React** on the frontend.
 
 The project starts as a web app for a workshop: it registers and manages the electrical and mechanical devices that come in for repair. In the future it will grow into a management tool for small companies and institutions, similar to Odoo but simpler: accounting, records, tasks, activities, programs and work plans.
