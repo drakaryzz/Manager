@@ -1,6 +1,6 @@
 
-from backend.domain.devices.device import Device, MAX_CONSUMPTION, _is_number
-from backend.domain.errors import ValidationError
+from domain.devices.device import Device, MAX_CONSUMPTION, _is_number
+from domain.errors import ValidationError
 
 
 class ElectricalDevice(Device):

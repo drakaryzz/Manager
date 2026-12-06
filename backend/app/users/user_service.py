@@ -3,9 +3,9 @@ from __future__ import annotations
 import re
 import time
 
-from backend.infrastructure.security.crypto import derive_key
-from backend.domain.errors import Conflict, AuthenticationError, ValidationError, NotFound
-from backend.domain.users.user import ADMIN, User
+from infrastructure.security.crypto import derive_key
+from domain.errors import Conflict, AuthenticationError, ValidationError, NotFound
+from domain.users.user import ADMIN, User
 
 MAX_ATTEMPTS = 3           # same as in TVentanaLogin
 LOCK_SECONDS = 300         # after 3 failures, 5 minutes locked out

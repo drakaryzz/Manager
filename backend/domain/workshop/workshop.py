@@ -1,8 +1,8 @@
 # The workshop and its collection of devices (equivalent to TTaller).
 from __future__ import annotations
 
-from backend.domain.devices.device import Device
-from backend.domain.errors import Conflict, ValidationError, NotFound
+from domain.devices.device import Device
+from domain.errors import Conflict, ValidationError, NotFound
 
 
 class Workshop:

@@ -1,5 +1,5 @@
-from backend.domain.devices.device import Device, CLASSIFICATIONS
-from backend.domain.errors import ValidationError
+from domain.devices.device import Device, CLASSIFICATIONS
+from domain.errors import ValidationError
 
 
 class MechanicalDevice(Device):

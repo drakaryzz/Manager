@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from abc import ABC, abstractmethod
 
-from backend.domain.errors import ValidationError
+from domain.errors import ValidationError
 
 _ID_PATTERN = re.compile(r"[A-Za-z]{3}[0-9]{5}")
 

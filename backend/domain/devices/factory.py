@@ -1,7 +1,7 @@
-from backend.domain.devices.device import Device
-from backend.domain.devices.electrical import ElectricalDevice
-from backend.domain.devices.mechanical import MechanicalDevice
-from backend.domain.errors import ValidationError
+from domain.devices.device import Device
+from domain.devices.electrical import ElectricalDevice
+from domain.devices.mechanical import MechanicalDevice
+from domain.errors import ValidationError
 
 
 def create_device(device_type, id, hours_per_day, initial_cost_price,
