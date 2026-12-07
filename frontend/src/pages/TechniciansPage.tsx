@@ -1,0 +1,207 @@
+import { useEffect, useMemo, useState } from "react";
+import { RotateCcw, UserPlus, X } from "lucide-react";
+import {
+  TechnicianTable,
+  type SortState,
+} from "@/features/technicians/TechnicianTable";
+import { useTechnicians } from "@/features/technicians/useTechnicians";
+import { TechnicianForm } from "@/features/technicians/TechnicianForm";
+import { SpecialtyFilter } from "@/features/technicians/SpecialtyFilter";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+
+// Acción que está esperando confirmación del usuario
+type PendingAction = { type: "delete"; id: string } | { type: "reset" } | null;
+
+export function TechniciansPage() {
+  const {
+    technicians,
+    createTechnician,
+    toggleTechnicianActive,
+    deleteTechnician,
+    resetTechnicians,
+  } = useTechnicians();
+
+  const [isFormOpen, setIsFormOpen] = useState(false);
+  const [hoursSort, setHoursSort] = useState<SortState>("none");
+  const [statusSort, setStatusSort] = useState<SortState>("none");
+  const [specialtyFilter, setSpecialtyFilter] = useState("");
+  const [pendingAction, setPendingAction] = useState<PendingAction>(null);
+
+  const specialties = useMemo(
+    () =>
+      Array.from(new Set(technicians.map((t) => t.specialty))).sort((a, b) =>
+        a.localeCompare(b),
+      ),
+    [technicians],
+  );
+
+  // Si la especialidad filtrada ya no existe (p. ej. se eliminó su último técnico), limpia el filtro
+  useEffect(() => {
+    if (specialtyFilter && !specialties.includes(specialtyFilter)) {
+      setSpecialtyFilter("");
+    }
+  }, [specialties, specialtyFilter]);
+
+  const displayedTechnicians = useMemo(() => {
+    let result = technicians;
+    if (specialtyFilter) {
+      result = result.filter((t) => t.specialty === specialtyFilter);
+    }
+    if (hoursSort !== "none") {
+      result = [...result].sort((a, b) =>
+        hoursSort === "desc"
+          ? b.maxWeeklyHours - a.maxWeeklyHours
+          : a.maxWeeklyHours - b.maxWeeklyHours,
+      );
+    } else if (statusSort !== "none") {
+      result = [...result].sort((a, b) =>
+        statusSort === "desc"
+          ? Number(b.active) - Number(a.active)
+          : Number(a.active) - Number(b.active),
+      );
+    }
+    return result;
+  }, [technicians, specialtyFilter, hoursSort, statusSort]);
+
+  const hasActiveFilters =
+    specialtyFilter !== "" || hoursSort !== "none" || statusSort !== "none";
+
+  const handleHoursSort = () => {
+    setStatusSort("none");
+    setHoursSort((prev) =>
+      prev === "none" ? "desc" : prev === "desc" ? "asc" : "none",
+    );
+  };
+
+  const handleStatusSort = () => {
+    setHoursSort("none");
+    setStatusSort((prev) =>
+      prev === "none" ? "desc" : prev === "desc" ? "asc" : "none",
+    );
+  };
+
+  const clearFilters = () => {
+    setSpecialtyFilter("");
+    setHoursSort("none");
+    setStatusSort("none");
+  };
+
+  // Estas funciones solo registran qué acción espera confirmación
+  const handleReset = () => setPendingAction({ type: "reset" });
+  const handleDelete = (id: string) => setPendingAction({ type: "delete", id });
+
+  // Ejecuta la acción pendiente cuando el usuario confirma
+  const handleConfirm = () => {
+    if (pendingAction?.type === "delete") deleteTechnician(pendingAction.id);
+    if (pendingAction?.type === "reset") resetTechnicians();
+    setPendingAction(null);
+  };
+
+  const technicianToDelete =
+    pendingAction?.type === "delete"
+      ? technicians.find((t) => t.id === pendingAction.id)
+      : undefined;
+
+  return (
+    <section className="p-6 text-slate-900 dark:text-slate-100">
+      <div className="mx-auto max-w-6xl space-y-4">
+        <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-colors duration-300 dark:border-teal-900 dark:bg-teal-950 dark:shadow-lg dark:shadow-teal-950/40">
+          <div>
+            <h1 className="text-2xl font-bold text-slate-900 dark:text-white">
+              Técnicos
+            </h1>
+            <p className="text-sm text-slate-500 dark:text-slate-400">
+              Técnicos registrados y controles de prueba locales
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={handleReset}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 transition-colors duration-200 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-300 cursor-pointer dark:border-teal-800 dark:bg-teal-900/60 dark:text-slate-200 dark:hover:bg-teal-900 dark:focus:ring-teal-700"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              <span>Restablecer</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setIsFormOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 px-4 py-2 text-sm font-semibold text-slate-950 transition-colors duration-200 hover:bg-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-500/50 cursor-pointer dark:bg-amber-500 dark:text-slate-950 dark:hover:bg-amber-400 dark:focus:ring-amber-400/60"
+            >
+              <UserPlus className="h-4 w-4" />
+              <span>Crear técnico</span>
+            </button>
+          </div>
+        </header>
+
+        {/* Barra de filtros */}
+        <div className="flex flex-wrap items-end justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm transition-colors duration-300 dark:border-teal-900 dark:bg-teal-950 dark:shadow-lg dark:shadow-teal-950/40">
+          <div className="flex flex-wrap items-end gap-3">
+            <SpecialtyFilter
+              value={specialtyFilter}
+              options={specialties}
+              onChange={setSpecialtyFilter}
+            />
+
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 transition-colors duration-200 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-300 cursor-pointer dark:border-teal-800 dark:bg-teal-900/60 dark:text-slate-300 dark:hover:bg-teal-900 dark:focus:ring-teal-700"
+              >
+                <X className="h-3.5 w-3.5" />
+                <span>Limpiar filtros</span>
+              </button>
+            )}
+          </div>
+
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Mostrando{" "}
+            <span className="font-semibold text-slate-700 dark:text-slate-200">
+              {displayedTechnicians.length}
+            </span>{" "}
+            de {technicians.length}
+          </p>
+        </div>
+
+        <TechnicianTable
+          technicians={displayedTechnicians}
+          onToggleActive={toggleTechnicianActive}
+          onDelete={handleDelete}
+          hoursSort={hoursSort}
+          statusSort={statusSort}
+          onHoursSort={handleHoursSort}
+          onStatusSort={handleStatusSort}
+        />
+      </div>
+
+      <TechnicianForm
+        isOpen={isFormOpen}
+        onClose={() => setIsFormOpen(false)}
+        onSubmitTechnician={createTechnician}
+      />
+
+      <ConfirmDialog
+        isOpen={pendingAction !== null}
+        variant="danger"
+        title={
+          pendingAction?.type === "reset"
+            ? "Restablecer técnicos"
+            : "Eliminar técnico"
+        }
+        message={
+          pendingAction?.type === "reset"
+            ? "Se restablecerán los técnicos iniciales y los cambios actuales se perderán."
+            : `¿Eliminar a ${technicianToDelete?.name ?? ""} ${technicianToDelete?.lastName ?? ""}? Esta acción no se puede deshacer.`
+        }
+        confirmLabel={
+          pendingAction?.type === "reset" ? "Restablecer" : "Eliminar"
+        }
+        onConfirm={handleConfirm}
+        onCancel={() => setPendingAction(null)}
+      />
+    </section>
+  );
+}

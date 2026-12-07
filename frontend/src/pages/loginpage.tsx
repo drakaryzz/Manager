@@ -8,7 +8,7 @@ interface LoginPageProps {
 // Vista inicial de acceso: centra el formulario y bloquea el resto del sistema sin sesión
 export function LoginPage({ onLogin }: LoginPageProps) {
   return (
-    <main className="min-h-screen bg-slate-100 flex flex-col items-center justify-center p-4">
+    <main className="flex min-h-screen flex-col items-center justify-center bg-slate-100 p-4 transition-colors duration-300 dark:bg-slate-950">
       <LoginForm onLogin={onLogin} />
     </main>
   );
