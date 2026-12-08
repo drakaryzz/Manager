@@ -80,9 +80,8 @@ export function ConfirmDialog({
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/60 p-4 dark:bg-black/70"
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/60 p-4 dark:bg-black/70 animate-fade-in"
       onMouseDown={(event) => {
-        // Cierra solo si se hace clic en el fondo, no dentro del panel
         if (event.target === event.currentTarget) onCancel();
       }}
     >
@@ -92,7 +91,7 @@ export function ConfirmDialog({
         aria-modal="true"
         aria-labelledby="confirm-dialog-title"
         aria-describedby="confirm-dialog-message"
-        className="w-full max-w-md space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-xl transition-colors duration-300 dark:border-teal-900 dark:bg-teal-950 dark:shadow-2xl dark:shadow-teal-950/60"
+        className="w-full max-w-md space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-xl animate-scale-in transition-colors duration-300 dark:border-teal-900 dark:bg-teal-950 dark:shadow-2xl dark:shadow-teal-950/60"
       >
         <div className="flex items-start gap-3">
           <div

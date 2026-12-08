@@ -88,7 +88,7 @@ export function Sidebar({ workshop, activeSection, onNavigate }: SidebarProps) {
         <div className="space-y-3 p-3">
           {/* Tarjeta del taller */}
           <div
-            className={`w-58 rounded-xl bg-slate-100 p-4 dark:bg-teal-900/60 ${REVEAL}`}
+            className={`w-56 rounded-xl bg-slate-100 p-4 dark:bg-teal-900/60 ${REVEAL}`}
           >
             <p className="text-sm font-semibold text-slate-900 dark:text-white">
               {workshop.name}

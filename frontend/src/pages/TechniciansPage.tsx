@@ -8,6 +8,7 @@ import { useTechnicians } from "@/features/technicians/useTechnicians";
 import { TechnicianForm } from "@/features/technicians/TechnicianForm";
 import { SpecialtyFilter } from "@/features/technicians/SpecialtyFilter";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { useEquipment } from "@/features/equipment/useEquipment";
 
 // Acción que está esperando confirmación del usuario
 type PendingAction = { type: "delete"; id: string } | { type: "reset" } | null;
@@ -20,6 +21,17 @@ export function TechniciansPage() {
     deleteTechnician,
     resetTechnicians,
   } = useTechnicians();
+
+  const { equipment } = useEquipment();
+
+  // Cantidad de equipos asignados a cada técnico
+  const assignedCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const item of equipment) {
+      counts[item.technicianId] = (counts[item.technicianId] ?? 0) + 1;
+    }
+    return counts;
+  }, [equipment]);
 
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [hoursSort, setHoursSort] = useState<SortState>("none");
@@ -88,8 +100,10 @@ export function TechniciansPage() {
 
   // Estas funciones solo registran qué acción espera confirmación
   const handleReset = () => setPendingAction({ type: "reset" });
-  const handleDelete = (id: string) => setPendingAction({ type: "delete", id });
-
+  const handleDelete = (id: string) => {
+    if ((assignedCounts[id] ?? 0) > 0) return;
+    setPendingAction({ type: "delete", id });
+  };
   // Ejecuta la acción pendiente cuando el usuario confirma
   const handleConfirm = () => {
     if (pendingAction?.type === "delete") deleteTechnician(pendingAction.id);
@@ -168,6 +182,7 @@ export function TechniciansPage() {
 
         <TechnicianTable
           technicians={displayedTechnicians}
+          assignedCounts={assignedCounts}
           onToggleActive={toggleTechnicianActive}
           onDelete={handleDelete}
           hoursSort={hoursSort}
