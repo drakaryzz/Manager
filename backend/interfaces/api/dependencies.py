@@ -3,17 +3,35 @@ from functools import lru_cache
 
 from fastapi import Depends, HTTPException, status
 
+from infrastructure.database import connect
 from infrastructure.repositories.in_memory import InMemoryCompanyRepository, InMemoryRepository
+from infrastructure.repositories.sqlite_device_repository import SqliteDeviceRepository
 
+
+# --- Conexión a la base de datos ----------------------------------------------
+
+def get_connection():
+    # Se abre una conexión por cada petición
+    conn = connect()
+    try:
+        # yield entrega la conexión y PAUSA la función aquí
+        yield conn
+    finally:
+        # Cuando la petición termina, FastAPI continúa desde aquí y la cierra
+        conn.close()
+
+
+# --- Repositorios en SQLite ---------------------------------------------------
+
+def get_device_repository(conn=Depends(get_connection)) -> SqliteDeviceRepository:
+    return SqliteDeviceRepository(conn)
+
+
+# --- Repositorios en memoria (pendientes de pasar a SQLite) -------------------
 
 @lru_cache
 def get_company_repository() -> InMemoryCompanyRepository:
     return InMemoryCompanyRepository()
-
-
-@lru_cache
-def get_device_repository() -> InMemoryRepository:
-    return InMemoryRepository("id")
 
 
 @lru_cache
@@ -51,21 +69,23 @@ def get_evaluation_repository() -> InMemoryRepository:
     return InMemoryRepository("id")
 
 
-_CACHED_PROVIDERS = (
-    get_company_repository, get_device_repository, get_account_repository,
-    get_journal_entry_repository, get_employee_repository, get_fixed_asset_repository,
-    get_work_plan_repository, get_inventory_repository, get_evaluation_repository,
+_IN_MEMORY_PROVIDERS = (
+    get_company_repository, get_account_repository, get_journal_entry_repository,
+    get_employee_repository, get_fixed_asset_repository, get_work_plan_repository,
+    get_inventory_repository, get_evaluation_repository,
 )
 
 
 def reset_repositories() -> None:
-    """Empty every in-memory repository (used by the tests)."""
-    for provider in _CACHED_PROVIDERS:
+    """Vacía los repositorios en memoria (se usa en los tests)."""
+    for provider in _IN_MEMORY_PROVIDERS:
         provider.cache_clear()
 
 
+# --- Módulos activados --------------------------------------------------------
+
 def require_module(module_key: str):
-    """Dependency that blocks a router unless its module is enabled for the company."""
+    """Bloquea un router si su módulo no está activado para la empresa."""
 
     def checker(company_repo=Depends(get_company_repository)) -> None:
         company = company_repo.get()
