@@ -13,8 +13,9 @@ import type { Technician } from "@/types/technician.ts";
 import { calculateEquipmentPrice } from "@/lib/pricing";
 import { Select, type SelectOption } from "@/components/ui/Select";
 import { STATUS_CONFIG } from "./equipmentStatus";
-import { getTodayISO } from "./equipmentUtils";
+import { extractEquipmentIdSuffix, getTodayISO } from "./equipmentUtils";
 import { createPortal } from "react-dom";
+
 interface EquipmentFormProps {
   isOpen: boolean;
   equipmentToEdit: Equipment | null;
@@ -27,7 +28,7 @@ interface EquipmentFormProps {
 
 interface EquipmentFormValues {
   type: "mechanical" | "electrical";
-  id: string;
+  idSuffix: string;
   intakeDate: string;
   deliveryDate: string;
   initialCost: number;
@@ -39,6 +40,7 @@ interface EquipmentFormValues {
 }
 
 const MAX_DAILY_HOURS = 24;
+const MAX_ID_DIGITS = 10;
 
 const FOCUSABLE_SELECTOR =
   'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
@@ -105,6 +107,22 @@ function inputClass(hasError: boolean): string {
   ].join(" ");
 }
 
+// Estilo del contenedor del input con prefijo fijo (EQ-)
+function prefixedInputWrapperClass(
+  hasError: boolean,
+  readOnly: boolean,
+): string {
+  return [
+    "flex w-full overflow-hidden rounded-xl border text-sm transition-colors duration-200",
+    "text-slate-900 dark:text-white",
+    "focus-within:ring-2",
+    readOnly ? "cursor-not-allowed opacity-60" : "",
+    hasError
+      ? "border-red-400 bg-white focus-within:border-red-500 focus-within:ring-red-500/30 dark:border-red-600 dark:bg-red-950/20 dark:focus-within:border-red-500 dark:focus-within:ring-red-500/40"
+      : "border-slate-300 bg-white focus-within:border-amber-500 focus-within:ring-amber-500/30 dark:border-teal-800 dark:bg-teal-900/40 dark:focus-within:border-amber-400 dark:focus-within:ring-amber-400/40",
+  ].join(" ");
+}
+
 function FieldError({ message }: { message?: string }) {
   if (!message) return null;
   return <p className="text-xs text-red-600 dark:text-red-400">{message}</p>;
@@ -117,7 +135,7 @@ function buildCreateValues(
 ): EquipmentFormValues {
   return {
     type: "mechanical",
-    id: suggestedId,
+    idSuffix: extractEquipmentIdSuffix(suggestedId),
     intakeDate: getTodayISO(),
     deliveryDate: "",
     initialCost: 0,
@@ -133,7 +151,7 @@ function buildCreateValues(
 function buildEditValues(item: Equipment): EquipmentFormValues {
   return {
     type: item.type,
-    id: item.id,
+    idSuffix: extractEquipmentIdSuffix(item.id),
     intakeDate: item.intakeDate,
     deliveryDate: item.deliveryDate ?? "",
     initialCost: item.initialCost,
@@ -309,7 +327,8 @@ function EquipmentFormDialog({
     setServerError(null);
 
     const base = {
-      id: data.id.trim(),
+      // El prefijo EQ- es fijo; el usuario solo elige la parte numérica.
+      id: `EQ-${data.idSuffix.trim()}`,
       intakeDate: data.intakeDate,
       ...(data.status === "delivered"
         ? { deliveryDate: data.deliveryDate }
@@ -422,33 +441,59 @@ function EquipmentFormDialog({
           </fieldset>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            {/* ID */}
+            {/* ID con prefijo fijo EQ- */}
             <div className="space-y-1">
               <label htmlFor="equipment-id" className={LABEL_CLASS}>
                 ID
               </label>
-              <input
-                id="equipment-id"
-                type="text"
-                autoComplete="off"
-                readOnly={isEditing}
-                aria-invalid={!!errors.id}
-                {...register("id", {
-                  validate: (value) => {
-                    const trimmed = value.trim();
-                    if (!trimmed) return "El ID es obligatorio.";
-                    if (trimmed.length < 3 || trimmed.length > 20)
-                      return "El ID debe tener entre 3 y 20 caracteres.";
-                    if (!/^[A-Za-z0-9_-]+$/.test(trimmed))
-                      return "El ID solo puede contener letras, números, - o _.";
-                    return true;
-                  },
-                })}
-                className={`${inputClass(!!errors.id)} ${
-                  isEditing ? "cursor-not-allowed opacity-60" : ""
-                }`}
-              />
-              <FieldError message={errors.id?.message} />
+              <div
+                className={prefixedInputWrapperClass(
+                  !!errors.idSuffix,
+                  isEditing,
+                )}
+              >
+                <span
+                  aria-hidden="true"
+                  className="inline-flex select-none items-center border-r border-slate-200 bg-slate-50 px-3 font-mono text-xs font-semibold text-slate-500 dark:border-teal-800 dark:bg-teal-900/60 dark:text-slate-400"
+                >
+                  EQ-
+                </span>
+                <input
+                  id="equipment-id"
+                  type="text"
+                  inputMode="numeric"
+                  placeholder="004"
+                  autoComplete="off"
+                  maxLength={MAX_ID_DIGITS}
+                  readOnly={isEditing}
+                  aria-invalid={!!errors.idSuffix}
+                  aria-describedby={
+                    errors.idSuffix ? "equipment-id-error" : undefined
+                  }
+                  {...register("idSuffix", {
+                    validate: (value) => {
+                      const trimmed = value.trim();
+                      if (!trimmed) return "El ID es obligatorio.";
+                      if (!/^\d+$/.test(trimmed))
+                        return "El ID solo puede contener números después de EQ-.";
+                      if (trimmed.length > MAX_ID_DIGITS)
+                        return `El ID puede tener como máximo ${MAX_ID_DIGITS} dígitos.`;
+                      return true;
+                    },
+                  })}
+                  className={`w-full bg-transparent px-3 py-2 text-sm placeholder:text-slate-400 focus:outline-none dark:placeholder:text-slate-500 ${
+                    isEditing ? "cursor-not-allowed" : ""
+                  }`}
+                />
+              </div>
+              {errors.idSuffix && (
+                <p
+                  id="equipment-id-error"
+                  className="text-xs text-red-600 dark:text-red-400"
+                >
+                  {errors.idSuffix.message}
+                </p>
+              )}
             </div>
 
             {/* Fecha de ingreso */}
@@ -660,7 +705,7 @@ function EquipmentFormDialog({
               <span>{surchargeLabel}</span>
               <span>+ ${surcharge.toFixed(2)}</span>
             </div>
-            <div className="flex items-center justify-between border-t ...">
+            <div className="flex items-center justify-between border-t border-slate-200 pt-1.5 dark:border-teal-800">
               <span>Precio final</span>
               <span>${finalPrice.toFixed(2)}</span>
             </div>

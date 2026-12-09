@@ -9,6 +9,13 @@ export function getNextEquipmentId(equipment: Equipment[]): string {
   return `EQ-${String(next).padStart(3, "0")}`;
 }
 
+// Extrae la parte numérica de un ID con formato EQ-<dígitos>.
+// Devuelve "" si no coincide con el patrón.
+export function extractEquipmentIdSuffix(id: string): string {
+  const match = /^EQ-(\d+)$/i.exec(id.trim());
+  return match ? match[1] : "";
+}
+
 // Fecha de hoy en formato AAAA-MM-DD, con la hora local del usuario
 export function getTodayISO(): string {
   const now = new Date();
