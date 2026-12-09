@@ -1,141 +1,77 @@
-import {
-  ArrowDown,
-  ArrowUp,
-  ChevronsUpDown,
-  Power,
-  Trash2,
-} from "lucide-react";
+import { Power, Trash2 } from "lucide-react";
 import type { Technician } from "@/types/technician.ts";
+import { SortableHeader } from "@/components/ui/SortableHeader";
+import type { SortState } from "@/lib/tableSort";
 
-export type SortState = "none" | "asc" | "desc";
+export type TechnicianSortColumn = "id" | "hours" | "status";
 
 interface TechnicianTableProps {
   technicians: Technician[];
   assignedCounts: Record<string, number>;
   onToggleActive: (id: string) => void;
   onDelete: (id: string) => void;
-  hoursSort: SortState;
-  statusSort: SortState;
-  onHoursSort: () => void;
-  onStatusSort: () => void;
+  sort: SortState<TechnicianSortColumn>;
+  onSort: (column: TechnicianSortColumn) => void;
 }
 
 const COLUMN_COUNT = 7;
-const TH_CLASS =
-  "sticky top-0 z-10 bg-slate-50 px-4 py-3.5 font-semibold shadow-[0_1px_0_0_#e2e8f0] transition-colors duration-300 dark:bg-teal-900 dark:shadow-[0_1px_0_0_#115e59]";
-
-function SortIcon({ state }: { state: SortState }) {
-  return (
-    <span className="relative inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center">
-      <ChevronsUpDown
-        aria-hidden="true"
-        className={`absolute h-3.5 w-3.5 transition-all duration-200 ease-out ${
-          state === "none" ? "opacity-40 scale-100" : "opacity-0 scale-50"
-        }`}
-      />
-      <ArrowDown
-        aria-hidden="true"
-        className={`absolute h-3.5 w-3.5 transition-all duration-200 ease-out ${
-          state === "desc" ? "opacity-100 scale-100" : "opacity-0 scale-50"
-        }`}
-      />
-      <ArrowUp
-        aria-hidden="true"
-        className={`absolute h-3.5 w-3.5 transition-all duration-200 ease-out ${
-          state === "asc" ? "opacity-100 scale-100" : "opacity-0 scale-50"
-        }`}
-      />
-    </span>
-  );
-}
 
 export function TechnicianTable({
   technicians,
   assignedCounts,
   onToggleActive,
   onDelete,
-  hoursSort,
-  statusSort,
-  onHoursSort,
-  onStatusSort,
+  sort,
+  onSort,
 }: TechnicianTableProps) {
   return (
-    <div className="max-h-[60vh] overflow-auto rounded-2xl border border-slate-200 bg-white shadow-sm transition-colors duration-300 dark:border-teal-900 dark:bg-teal-950 dark:shadow-lg dark:shadow-teal-950/40">
+    <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm transition-colors duration-300 dark:border-teal-900 dark:bg-teal-950 dark:shadow-lg dark:shadow-teal-950/40">
       <table
         aria-label="Técnicos registrados"
         className="w-full border-collapse text-left text-sm"
       >
         <thead>
-          <tr className="text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">
-            <th scope="col" className={TH_CLASS}>
-              ID
+          <tr className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wider text-slate-500 transition-colors duration-300 dark:border-teal-900 dark:bg-teal-900/60 dark:text-slate-400">
+            <th scope="col" className="px-4 py-3.5 font-semibold">
+              <SortableHeader
+                label="ID"
+                columnName="ID"
+                descState="descendente"
+                ascState="ascendente"
+                direction={sort.column === "id" ? sort.direction : null}
+                onClick={() => onSort("id")}
+              />
             </th>
-            <th scope="col" className={TH_CLASS}>
+            <th scope="col" className="px-4 py-3.5 font-semibold">
               Nombre completo
             </th>
-            <th scope="col" className={TH_CLASS}>
+            <th scope="col" className="px-4 py-3.5 font-semibold">
               Especialidad
             </th>
-            <th scope="col" className={TH_CLASS}>
-              <button
-                type="button"
-                onClick={onHoursSort}
-                aria-label={`Ordenar por horas máximas semanales (actualmente ${
-                  hoursSort === "desc"
-                    ? "más horas primero"
-                    : hoursSort === "asc"
-                      ? "menos horas primero"
-                      : "sin ordenar"
-                })`}
-                className={[
-                  "group inline-flex items-center gap-1.5 rounded-md px-1 -mx-1 whitespace-nowrap",
-                  "uppercase tracking-wider",
-                  "transition-colors duration-200",
-                  "focus:outline-none focus:ring-2 focus:ring-amber-500/40",
-                  "cursor-pointer",
-                  hoursSort !== "none"
-                    ? "text-amber-600 hover:text-amber-700 dark:text-amber-400 dark:hover:text-amber-300"
-                    : "hover:text-slate-700 dark:hover:text-white",
-                ].join(" ")}
-              >
-                <span>Horas semanales</span>
-                <span className="inline-flex transition-transform duration-150 group-active:scale-90">
-                  <SortIcon state={hoursSort} />
-                </span>
-              </button>
+            <th scope="col" className="px-4 py-3.5 font-semibold">
+              <SortableHeader
+                label="Horas semanales"
+                columnName="horas máximas semanales"
+                descState="más horas primero"
+                ascState="menos horas primero"
+                direction={sort.column === "hours" ? sort.direction : null}
+                onClick={() => onSort("hours")}
+              />
             </th>
-            <th scope="col" className={TH_CLASS}>
-              <button
-                type="button"
-                onClick={onStatusSort}
-                aria-label={`Ordenar por estado (actualmente ${
-                  statusSort === "desc"
-                    ? "activos primero"
-                    : statusSort === "asc"
-                      ? "deshabilitados primero"
-                      : "sin ordenar"
-                })`}
-                className={[
-                  "group inline-flex items-center gap-1.5 rounded-md px-1 -mx-1 whitespace-nowrap",
-                  "uppercase tracking-wider",
-                  "transition-colors duration-200",
-                  "focus:outline-none focus:ring-2 focus:ring-amber-500/40",
-                  "cursor-pointer",
-                  statusSort !== "none"
-                    ? "text-amber-600 hover:text-amber-700 dark:text-amber-400 dark:hover:text-amber-300"
-                    : "hover:text-slate-700 dark:hover:text-white",
-                ].join(" ")}
-              >
-                <span>Estado</span>
-                <span className="inline-flex transition-transform duration-150 group-active:scale-90">
-                  <SortIcon state={statusSort} />
-                </span>
-              </button>
+            <th scope="col" className="px-4 py-3.5 font-semibold">
+              <SortableHeader
+                label="Estado"
+                columnName="estado"
+                descState="activos primero"
+                ascState="deshabilitados primero"
+                direction={sort.column === "status" ? sort.direction : null}
+                onClick={() => onSort("status")}
+              />
             </th>
-            <th scope="col" className={TH_CLASS}>
+            <th scope="col" className="px-4 py-3.5 font-semibold">
               Equipos asignados
             </th>
-            <th scope="col" className={`${TH_CLASS} text-right`}>
+            <th scope="col" className="px-4 py-3.5 text-right font-semibold">
               Acciones
             </th>
           </tr>

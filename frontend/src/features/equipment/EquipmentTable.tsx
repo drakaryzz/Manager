@@ -3,12 +3,18 @@ import type { Equipment } from "@/types/equipment";
 import type { Technician } from "@/types/technician.ts";
 import { calculateEquipmentPrice } from "@/lib/pricing";
 import { STATUS_CONFIG } from "./equipmentStatus";
+import { SortableHeader } from "@/components/ui/SortableHeader";
+import type { SortState } from "@/lib/tableSort";
+
+export type EquipmentSortColumn = "id" | "status" | "price" | "hours";
 
 interface EquipmentTableProps {
   equipment: Equipment[];
   technicians: Technician[];
   hourlyRate: number;
   emptyMessage?: string;
+  sort: SortState<EquipmentSortColumn>;
+  onSort: (column: EquipmentSortColumn) => void;
   onEdit: (id: string) => void;
   onDelete: (id: string) => void;
 }
@@ -27,6 +33,8 @@ export function EquipmentTable({
   technicians,
   hourlyRate,
   emptyMessage = "No hay equipos registrados.",
+  sort,
+  onSort,
   onEdit,
   onDelete,
 }: EquipmentTableProps) {
@@ -44,7 +52,14 @@ export function EquipmentTable({
         <thead>
           <tr className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wider text-slate-500 transition-colors duration-300 dark:border-teal-900 dark:bg-teal-900/60 dark:text-slate-400">
             <th scope="col" className="px-4 py-3.5 font-semibold">
-              ID
+              <SortableHeader
+                label="ID"
+                columnName="ID"
+                descState="descendente"
+                ascState="ascendente"
+                direction={sort.column === "id" ? sort.direction : null}
+                onClick={() => onSort("id")}
+              />
             </th>
             <th scope="col" className="px-4 py-3.5 font-semibold">
               Tipo
@@ -53,13 +68,34 @@ export function EquipmentTable({
               Técnico
             </th>
             <th scope="col" className="px-4 py-3.5 font-semibold">
-              Horas
+              <SortableHeader
+                label="Horas"
+                columnName="horas totales"
+                descState="más horas primero"
+                ascState="menos horas primero"
+                direction={sort.column === "hours" ? sort.direction : null}
+                onClick={() => onSort("hours")}
+              />
             </th>
             <th scope="col" className="px-4 py-3.5 font-semibold">
-              Precio final
+              <SortableHeader
+                label="Precio final"
+                columnName="precio final"
+                descState="mayor precio primero"
+                ascState="menor precio primero"
+                direction={sort.column === "price" ? sort.direction : null}
+                onClick={() => onSort("price")}
+              />
             </th>
             <th scope="col" className="px-4 py-3.5 font-semibold">
-              Estado
+              <SortableHeader
+                label="Estado"
+                columnName="estado"
+                descState="primer estado primero"
+                ascState="último estado primero"
+                direction={sort.column === "status" ? sort.direction : null}
+                onClick={() => onSort("status")}
+              />
             </th>
             <th scope="col" className="px-4 py-3.5 text-right font-semibold">
               Acciones

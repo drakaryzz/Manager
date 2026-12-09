@@ -3,10 +3,16 @@ import { Plus, RotateCcw } from "lucide-react";
 import { EquipmentFilters } from "@/features/equipment/EquipmentFilters";
 import { EquipmentForm } from "@/features/equipment/EquipmentForm";
 import { EquipmentSummary } from "@/features/equipment/EquipmentSummary";
-import { EquipmentTable } from "@/features/equipment/EquipmentTable";
+import {
+  EquipmentTable,
+  type EquipmentSortColumn,
+} from "@/features/equipment/EquipmentTable";
+import { STATUS_ORDER } from "@/features/equipment/equipmentStatus";
 import { getNextEquipmentId } from "@/features/equipment/equipmentUtils";
 import { useEquipment } from "@/features/equipment/useEquipment";
 import { useTechnicians } from "@/features/technicians/useTechnicians";
+import { calculateEquipmentPrice } from "@/lib/pricing";
+import { applySort, useTableSort } from "@/lib/tableSort";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import type { Equipment } from "@/types/equipment";
 
@@ -34,6 +40,8 @@ export function EquipmentPage({ hourlyRate }: EquipmentPageProps) {
   const [statusFilter, setStatusFilter] = useState("");
   const [technicianFilter, setTechnicianFilter] = useState("");
 
+  const { sort, cycle } = useTableSort<EquipmentSortColumn>();
+
   // Si el técnico filtrado ya no existe, limpia el filtro
   useEffect(() => {
     if (
@@ -44,16 +52,39 @@ export function EquipmentPage({ hourlyRate }: EquipmentPageProps) {
     }
   }, [technicians, technicianFilter]);
 
-  const displayedEquipment = useMemo(
-    () =>
-      equipment.filter(
-        (item) =>
-          (!typeFilter || item.type === typeFilter) &&
-          (!statusFilter || item.status === statusFilter) &&
-          (!technicianFilter || item.technicianId === technicianFilter),
-      ),
-    [equipment, typeFilter, statusFilter, technicianFilter],
-  );
+  // Cache de totalHours/finalPrice por equipo para no recalcular en cada comparación
+  const priceMap = useMemo(() => {
+    const map = new Map<string, { totalHours: number; finalPrice: number }>();
+    for (const item of equipment) {
+      const { totalHours, finalPrice } = calculateEquipmentPrice(
+        item,
+        hourlyRate,
+      );
+      map.set(item.id, { totalHours, finalPrice });
+    }
+    return map;
+  }, [equipment, hourlyRate]);
+
+  const displayedEquipment = useMemo(() => {
+    const filtered = equipment.filter(
+      (item) =>
+        (!typeFilter || item.type === typeFilter) &&
+        (!statusFilter || item.status === statusFilter) &&
+        (!technicianFilter || item.technicianId === technicianFilter),
+    );
+
+    return applySort(filtered, sort, {
+      id: (a, b) => a.id.localeCompare(b.id),
+      status: (a, b) =>
+        STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status),
+      price: (a, b) =>
+        (priceMap.get(a.id)?.finalPrice ?? 0) -
+        (priceMap.get(b.id)?.finalPrice ?? 0),
+      hours: (a, b) =>
+        (priceMap.get(a.id)?.totalHours ?? 0) -
+        (priceMap.get(b.id)?.totalHours ?? 0),
+    });
+  }, [equipment, typeFilter, statusFilter, technicianFilter, sort, priceMap]);
 
   const hasActiveFilters =
     typeFilter !== "" || statusFilter !== "" || technicianFilter !== "";
@@ -156,6 +187,8 @@ export function EquipmentPage({ hourlyRate }: EquipmentPageProps) {
               ? "No hay equipos que coincidan con los filtros actuales."
               : "No hay equipos registrados."
           }
+          sort={sort}
+          onSort={cycle}
           onEdit={openEditForm}
           onDelete={(id) => setPendingAction({ type: "delete", id })}
         />

@@ -2,13 +2,14 @@ import { useEffect, useMemo, useState } from "react";
 import { RotateCcw, UserPlus, X } from "lucide-react";
 import {
   TechnicianTable,
-  type SortState,
+  type TechnicianSortColumn,
 } from "@/features/technicians/TechnicianTable";
 import { useTechnicians } from "@/features/technicians/useTechnicians";
 import { TechnicianForm } from "@/features/technicians/TechnicianForm";
 import { SpecialtyFilter } from "@/features/technicians/SpecialtyFilter";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useEquipment } from "@/features/equipment/useEquipment";
+import { applySort, useTableSort } from "@/lib/tableSort";
 
 // Acción que está esperando confirmación del usuario
 type PendingAction = { type: "delete"; id: string } | { type: "reset" } | null;
@@ -34,10 +35,14 @@ export function TechniciansPage() {
   }, [equipment]);
 
   const [isFormOpen, setIsFormOpen] = useState(false);
-  const [hoursSort, setHoursSort] = useState<SortState>("none");
-  const [statusSort, setStatusSort] = useState<SortState>("none");
   const [specialtyFilter, setSpecialtyFilter] = useState("");
   const [pendingAction, setPendingAction] = useState<PendingAction>(null);
+
+  const {
+    sort,
+    cycle,
+    reset: resetSort,
+  } = useTableSort<TechnicianSortColumn>();
 
   const specialties = useMemo(
     () =>
@@ -55,47 +60,22 @@ export function TechniciansPage() {
   }, [specialties, specialtyFilter]);
 
   const displayedTechnicians = useMemo(() => {
-    let result = technicians;
-    if (specialtyFilter) {
-      result = result.filter((t) => t.specialty === specialtyFilter);
-    }
-    if (hoursSort !== "none") {
-      result = [...result].sort((a, b) =>
-        hoursSort === "desc"
-          ? b.maxWeeklyHours - a.maxWeeklyHours
-          : a.maxWeeklyHours - b.maxWeeklyHours,
-      );
-    } else if (statusSort !== "none") {
-      result = [...result].sort((a, b) =>
-        statusSort === "desc"
-          ? Number(b.active) - Number(a.active)
-          : Number(a.active) - Number(b.active),
-      );
-    }
-    return result;
-  }, [technicians, specialtyFilter, hoursSort, statusSort]);
+    const filtered = specialtyFilter
+      ? technicians.filter((t) => t.specialty === specialtyFilter)
+      : technicians;
 
-  const hasActiveFilters =
-    specialtyFilter !== "" || hoursSort !== "none" || statusSort !== "none";
+    return applySort(filtered, sort, {
+      id: (a, b) => a.id.localeCompare(b.id),
+      hours: (a, b) => a.maxWeeklyHours - b.maxWeeklyHours,
+      status: (a, b) => Number(a.active) - Number(b.active),
+    });
+  }, [technicians, specialtyFilter, sort]);
 
-  const handleHoursSort = () => {
-    setStatusSort("none");
-    setHoursSort((prev) =>
-      prev === "none" ? "desc" : prev === "desc" ? "asc" : "none",
-    );
-  };
-
-  const handleStatusSort = () => {
-    setHoursSort("none");
-    setStatusSort((prev) =>
-      prev === "none" ? "desc" : prev === "desc" ? "asc" : "none",
-    );
-  };
+  const hasActiveFilters = specialtyFilter !== "" || sort.column !== null;
 
   const clearFilters = () => {
     setSpecialtyFilter("");
-    setHoursSort("none");
-    setStatusSort("none");
+    resetSort();
   };
 
   // Estas funciones solo registran qué acción espera confirmación
@@ -185,10 +165,8 @@ export function TechniciansPage() {
           assignedCounts={assignedCounts}
           onToggleActive={toggleTechnicianActive}
           onDelete={handleDelete}
-          hoursSort={hoursSort}
-          statusSort={statusSort}
-          onHoursSort={handleHoursSort}
-          onStatusSort={handleStatusSort}
+          sort={sort}
+          onSort={cycle}
         />
       </div>
 
