@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { AlertTriangle } from "lucide-react";
-
+import { createPortal } from "react-dom";
 interface ConfirmDialogProps {
   isOpen: boolean;
   title: string;
@@ -78,9 +78,9 @@ export function ConfirmDialog({
 
   const isDanger = variant === "danger";
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/60 p-4 dark:bg-black/70 animate-fade-in"
+      className="fixed inset-0 flex items-center justify-center bg-slate-950/60 p-4 dark:bg-black/70 animate-fade-in"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onCancel();
       }}
@@ -91,7 +91,7 @@ export function ConfirmDialog({
         aria-modal="true"
         aria-labelledby="confirm-dialog-title"
         aria-describedby="confirm-dialog-message"
-        className="w-full max-w-md space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-xl animate-scale-in transition-colors duration-300 dark:border-teal-900 dark:bg-teal-950 dark:shadow-2xl dark:shadow-teal-950/60"
+        className="max-h-[90vh] w-full max-w-md space-y-4 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-xl animate-scale-in transition-colors duration-300 dark:border-teal-900 dark:bg-teal-950 dark:shadow-2xl dark:shadow-teal-950/60"
       >
         <div className="flex items-start gap-3">
           <div
@@ -141,6 +141,7 @@ export function ConfirmDialog({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

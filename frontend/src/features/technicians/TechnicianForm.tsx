@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { X } from "lucide-react";
 import type { Technician } from "@/types/technician.ts";
+import { createPortal } from "react-dom";
 
 interface TechnicianFormProps {
   isOpen: boolean;
@@ -156,14 +157,14 @@ export function TechnicianForm({
     onClose();
   };
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 dark:bg-black/70 animate-fade-in">
       <div
         ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="technician-form-title"
-        className="w-full max-w-lg space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-xl animate-scale-in transition-colors duration-300 dark:border-teal-900 dark:bg-teal-950 dark:shadow-2xl dark:shadow-teal-950/60"
+        className="max-h-[90vh] w-full max-w-lg space-y-5 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-xl animate-scale-in transition-colors duration-300 dark:border-teal-900 dark:bg-teal-950 dark:shadow-2xl dark:shadow-teal-950/60"
       >
         <div className="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-teal-900/50">
           <div>
@@ -428,6 +429,7 @@ export function TechnicianForm({
           </div>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

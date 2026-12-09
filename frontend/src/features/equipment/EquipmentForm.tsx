@@ -14,7 +14,7 @@ import { calculateEquipmentPrice } from "@/lib/pricing";
 import { Select, type SelectOption } from "@/components/ui/Select";
 import { STATUS_CONFIG } from "./equipmentStatus";
 import { getTodayISO } from "./equipmentUtils";
-
+import { createPortal } from "react-dom";
 interface EquipmentFormProps {
   isOpen: boolean;
   equipmentToEdit: Equipment | null;
@@ -338,7 +338,7 @@ function EquipmentFormDialog({
     onClose();
   };
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 dark:bg-black/70 animate-fade-in">
       <div
         ref={panelRef}
@@ -684,6 +684,7 @@ function EquipmentFormDialog({
           </div>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

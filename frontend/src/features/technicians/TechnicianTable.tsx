@@ -21,6 +21,8 @@ interface TechnicianTableProps {
 }
 
 const COLUMN_COUNT = 7;
+const TH_CLASS =
+  "sticky top-0 z-10 bg-slate-50 px-4 py-3.5 font-semibold shadow-[0_1px_0_0_#e2e8f0] transition-colors duration-300 dark:bg-teal-900 dark:shadow-[0_1px_0_0_#115e59]";
 
 function SortIcon({ state }: { state: SortState }) {
   return (
@@ -58,23 +60,23 @@ export function TechnicianTable({
   onStatusSort,
 }: TechnicianTableProps) {
   return (
-    <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm transition-colors duration-300 dark:border-teal-900 dark:bg-teal-950 dark:shadow-lg dark:shadow-teal-950/40">
+    <div className="max-h-[60vh] overflow-auto rounded-2xl border border-slate-200 bg-white shadow-sm transition-colors duration-300 dark:border-teal-900 dark:bg-teal-950 dark:shadow-lg dark:shadow-teal-950/40">
       <table
         aria-label="Técnicos registrados"
         className="w-full border-collapse text-left text-sm"
       >
         <thead>
-          <tr className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wider text-slate-500 transition-colors duration-300 dark:border-teal-900 dark:bg-teal-900/60 dark:text-slate-400">
-            <th scope="col" className="px-4 py-3.5 font-semibold">
+          <tr className="text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <th scope="col" className={TH_CLASS}>
               ID
             </th>
-            <th scope="col" className="px-4 py-3.5 font-semibold">
+            <th scope="col" className={TH_CLASS}>
               Nombre completo
             </th>
-            <th scope="col" className="px-4 py-3.5 font-semibold">
+            <th scope="col" className={TH_CLASS}>
               Especialidad
             </th>
-            <th scope="col" className="px-4 py-3.5 font-semibold">
+            <th scope="col" className={TH_CLASS}>
               <button
                 type="button"
                 onClick={onHoursSort}
@@ -102,7 +104,7 @@ export function TechnicianTable({
                 </span>
               </button>
             </th>
-            <th scope="col" className="px-4 py-3.5 font-semibold">
+            <th scope="col" className={TH_CLASS}>
               <button
                 type="button"
                 onClick={onStatusSort}
@@ -130,10 +132,10 @@ export function TechnicianTable({
                 </span>
               </button>
             </th>
-            <th scope="col" className="px-4 py-3.5 font-semibold">
+            <th scope="col" className={TH_CLASS}>
               Equipos asignados
             </th>
-            <th scope="col" className="px-4 py-3.5 text-right font-semibold">
+            <th scope="col" className={`${TH_CLASS} text-right`}>
               Acciones
             </th>
           </tr>
