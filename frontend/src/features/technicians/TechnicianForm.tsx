@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { X } from "lucide-react";
 import type { Technician } from "@/types/technician.ts";
+import { createPortal } from "react-dom";
+import { Select, type SelectOption } from "@/components/ui/Select";
 
 interface TechnicianFormProps {
   isOpen: boolean;
@@ -10,7 +12,7 @@ interface TechnicianFormProps {
 }
 
 interface TechnicianFormValues {
-  id: string;
+  idSuffix: string;
   name: string;
   lastName: string;
   specialty: string;
@@ -19,13 +21,19 @@ interface TechnicianFormValues {
 }
 
 const DEFAULT_VALUES: TechnicianFormValues = {
-  id: "",
+  idSuffix: "",
   name: "",
   lastName: "",
   specialty: "",
   maxWeeklyHours: 40,
   active: true,
 };
+
+const SPECIALTY_OPTIONS: SelectOption[] = [
+  { value: "Mecánica", label: "Mecánica" },
+  { value: "Eléctrica", label: "Eléctrica" },
+  { value: "General", label: "General" },
+];
 
 const MAX_WEEKLY_HOURS = 168;
 const FOCUSABLE_SELECTOR =
@@ -55,6 +63,7 @@ export function TechnicianForm({
 
   const {
     register,
+    control,
     handleSubmit,
     reset,
     formState: { errors, isSubmitting },
@@ -138,7 +147,7 @@ export function TechnicianForm({
     setServerError(null);
 
     const newTechnician: Technician = {
-      id: data.id.trim(),
+      id: `TEC-${data.idSuffix.trim()}`,
       name: data.name.trim(),
       lastName: data.lastName.trim(),
       specialty: data.specialty.trim(),
@@ -156,14 +165,14 @@ export function TechnicianForm({
     onClose();
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 dark:bg-black/70">
+  return createPortal(
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 dark:bg-black/70 animate-fade-in">
       <div
         ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="technician-form-title"
-        className="w-full max-w-lg space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-xl transition-colors duration-300 dark:border-teal-900 dark:bg-teal-950 dark:shadow-2xl dark:shadow-teal-950/60"
+        className="max-h-[90vh] w-full max-w-lg space-y-5 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-xl animate-scale-in transition-colors duration-300 dark:border-teal-900 dark:bg-teal-950 dark:shadow-2xl dark:shadow-teal-950/60"
       >
         <div className="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-teal-900/50">
           <div>
@@ -209,33 +218,54 @@ export function TechnicianForm({
               >
                 ID
               </label>
-              <input
-                id="technician-id"
-                type="text"
-                placeholder="TEC-004"
-                autoComplete="off"
-                aria-invalid={!!errors.id}
-                aria-describedby={errors.id ? "technician-id-error" : undefined}
-                {...register("id", {
-                  required: "El ID es obligatorio.",
-                  validate: (value) => {
-                    const trimmed = value.trim();
-                    if (!trimmed) return "El ID no puede estar vacío.";
-                    if (trimmed.length < 3 || trimmed.length > 20)
-                      return "El ID debe tener entre 3 y 20 caracteres.";
-                    if (!/^[A-Za-z0-9_-]+$/.test(trimmed))
-                      return "El ID solo puede contener letras, números, - o _.";
-                    return true;
-                  },
-                })}
-                className={inputClass(!!errors.id)}
-              />
-              {errors.id && (
+              <div
+                className={[
+                  "flex w-full overflow-hidden rounded-xl border text-sm transition-colors duration-200",
+                  "text-slate-900 dark:text-white",
+                  "focus-within:ring-2",
+                  errors.idSuffix
+                    ? "border-red-400 bg-white focus-within:border-red-500 focus-within:ring-red-500/30 dark:border-red-600 dark:bg-red-950/20 dark:focus-within:border-red-500 dark:focus-within:ring-red-500/40"
+                    : "border-slate-300 bg-white focus-within:border-amber-500 focus-within:ring-amber-500/30 dark:border-teal-800 dark:bg-teal-900/40 dark:focus-within:border-amber-400 dark:focus-within:ring-amber-400/40",
+                ].join(" ")}
+              >
+                <span
+                  aria-hidden="true"
+                  className="inline-flex select-none items-center border-r border-slate-200 bg-slate-50 px-3 font-mono text-xs font-semibold text-slate-500 dark:border-teal-800 dark:bg-teal-900/60 dark:text-slate-400"
+                >
+                  TEC-
+                </span>
+                <input
+                  id="technician-id"
+                  type="text"
+                  inputMode="numeric"
+                  placeholder="004"
+                  autoComplete="off"
+                  maxLength={10}
+                  aria-invalid={!!errors.idSuffix}
+                  aria-describedby={
+                    errors.idSuffix ? "technician-id-error" : undefined
+                  }
+                  {...register("idSuffix", {
+                    required: "El ID es obligatorio.",
+                    validate: (value) => {
+                      const trimmed = value.trim();
+                      if (!trimmed) return "El ID no puede estar vacío.";
+                      if (!/^\d+$/.test(trimmed))
+                        return "El ID solo puede contener números después de TEC-.";
+                      if (trimmed.length > 10)
+                        return "El ID puede tener como máximo 10 dígitos.";
+                      return true;
+                    },
+                  })}
+                  className="w-full bg-transparent px-3 py-2 text-sm placeholder:text-slate-400 focus:outline-none dark:placeholder:text-slate-500"
+                />
+              </div>
+              {errors.idSuffix && (
                 <p
                   id="technician-id-error"
                   className="text-xs text-red-600 dark:text-red-400"
                 >
-                  {errors.id.message}
+                  {errors.idSuffix.message}
                 </p>
               )}
             </div>
@@ -358,35 +388,27 @@ export function TechnicianForm({
             </div>
           </div>
 
-          <div className="space-y-1">
-            <label
-              htmlFor="technician-specialty"
-              className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
-            >
-              Especialidad
-            </label>
-            <input
-              id="technician-specialty"
-              type="text"
-              placeholder="Mecánica, Eléctrica, General..."
-              autoComplete="off"
-              aria-invalid={!!errors.specialty}
-              aria-describedby={
-                errors.specialty ? "technician-specialty-error" : undefined
-              }
-              {...register("specialty", {
-                required: "La especialidad es obligatoria.",
-                maxLength: { value: 80, message: "Máximo 80 caracteres." },
-                validate: (value) =>
-                  value.trim().length > 0 ||
-                  "La especialidad no puede estar vacía.",
-              })}
-              className={inputClass(!!errors.specialty)}
+          <div>
+            <Controller
+              name="specialty"
+              control={control}
+              rules={{ required: "La especialidad es obligatoria." }}
+              render={({ field }) => (
+                <Select
+                  id="technician-specialty"
+                  label="Especialidad"
+                  value={field.value}
+                  options={SPECIALTY_OPTIONS}
+                  onChange={field.onChange}
+                  placeholder="Seleccionar especialidad..."
+                  hasError={!!errors.specialty}
+                />
+              )}
             />
             {errors.specialty && (
               <p
                 id="technician-specialty-error"
-                className="text-xs text-red-600 dark:text-red-400"
+                className="mt-1 text-xs text-red-600 dark:text-red-400"
               >
                 {errors.specialty.message}
               </p>
@@ -428,6 +450,7 @@ export function TechnicianForm({
           </div>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

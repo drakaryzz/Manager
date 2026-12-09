@@ -21,7 +21,7 @@ function renderSection(
     case "summary":
       return <DashboardPage />;
     case "equipment":
-      return <EquipmentPage />;
+      return <EquipmentPage hourlyRate={workshop.hourlyRate} />;
     case "technicians":
       return <TechniciansPage />;
     case "settings":

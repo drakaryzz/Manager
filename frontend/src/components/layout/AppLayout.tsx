@@ -27,7 +27,7 @@ export function AppLayout({
   workshop,
 }: AppLayoutProps) {
   return (
-    <div className="flex min-h-screen flex-col bg-slate-100 transition-colors duration-300 dark:bg-slate-950">
+    <div className="flex min-h-screen flex-col bg-slate-100 animate-fade-in transition-colors duration-300 dark:bg-slate-950">
       <Header
         userName={userName}
         avatarUrl={avatarUrl}
@@ -41,7 +41,11 @@ export function AppLayout({
           activeSection={activeSection}
           onNavigate={onNavigate}
         />
-        <main className="flex-1">{children}</main>
+        <main className="flex-1">
+          <div key={activeSection} className="animate-fade-in">
+            {children}
+          </div>
+        </main>
       </div>
     </div>
   );

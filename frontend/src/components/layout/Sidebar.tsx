@@ -45,7 +45,7 @@ export function Sidebar({ workshop, activeSection, onNavigate }: SidebarProps) {
           </div>
           <div className={REVEAL}>
             <p className="text-lg font-bold leading-tight text-slate-900 dark:text-white">
-              TALLER / OS
+              TALLER WEB
             </p>
             <p className="text-xs text-slate-500 dark:text-slate-400">
               Panel de administración
@@ -88,7 +88,7 @@ export function Sidebar({ workshop, activeSection, onNavigate }: SidebarProps) {
         <div className="space-y-3 p-3">
           {/* Tarjeta del taller */}
           <div
-            className={`w-58 rounded-xl bg-slate-100 p-4 dark:bg-teal-900/60 ${REVEAL}`}
+            className={`w-56 rounded-xl bg-slate-100 p-4 dark:bg-teal-900/60 ${REVEAL}`}
           >
             <p className="text-sm font-semibold text-slate-900 dark:text-white">
               {workshop.name}

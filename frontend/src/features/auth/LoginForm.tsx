@@ -1,11 +1,15 @@
 import { useForm } from "react-hook-form";
-import { KeyRound, Lock, User, Wrench } from "lucide-react";
+import { KeyRound, Loader2, Lock, User, Wrench } from "lucide-react";
 import type { LoginCredentials } from "./authTypes.ts";
 import { DEMO_ADMIN_CREDENTIALS } from "./authService.ts";
 
 interface LoginFormProps {
   onLogin: (credentials: LoginCredentials) => void;
 }
+
+// Latencia simulada mientras no hay backend.
+// Cuando exista la API: convertir `onLogin` a async y borrar este bloque.
+const SIMULATED_LOGIN_DELAY_MS = 900;
 
 // Formulario de inicio de sesión para el administrador del taller
 export function LoginForm({ onLogin }: LoginFormProps) {
@@ -20,10 +24,14 @@ export function LoginForm({ onLogin }: LoginFormProps) {
     defaultValues: { username: "", password: "" },
   });
 
-  const onValid = (data: LoginCredentials) => {
+  const onValid = async (data: LoginCredentials) => {
     clearErrors("root");
 
     try {
+      // Simula la ida y vuelta al backend
+      await new Promise((resolve) =>
+        window.setTimeout(resolve, SIMULATED_LOGIN_DELAY_MS),
+      );
       onLogin(data);
     } catch (error) {
       const message =
@@ -84,8 +92,9 @@ export function LoginForm({ onLogin }: LoginFormProps) {
             type="text"
             autoComplete="username"
             placeholder="Ej. admin"
+            disabled={isSubmitting}
             aria-invalid={!!errors.username}
-            className="w-full rounded-xl border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 transition-colors duration-200 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/30 aria-invalid:border-red-400 dark:border-teal-800 dark:bg-teal-900/40 dark:text-white dark:placeholder:text-slate-500 dark:focus:border-amber-400 dark:focus:ring-amber-400/30 dark:aria-invalid:border-red-600"
+            className="w-full rounded-xl border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 transition-colors duration-200 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/30 aria-invalid:border-red-400 disabled:cursor-not-allowed disabled:opacity-60 dark:border-teal-800 dark:bg-teal-900/40 dark:text-white dark:placeholder:text-slate-500 dark:focus:border-amber-400 dark:focus:ring-amber-400/30 dark:aria-invalid:border-red-600"
             {...register("username", {
               setValueAs: (value: string) => value.trim(),
               required: "Ingresa tu usuario.",
@@ -114,8 +123,9 @@ export function LoginForm({ onLogin }: LoginFormProps) {
             type="password"
             autoComplete="current-password"
             placeholder="••••••••"
+            disabled={isSubmitting}
             aria-invalid={!!errors.password}
-            className="w-full rounded-xl border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 transition-colors duration-200 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/30 aria-invalid:border-red-400 dark:border-teal-800 dark:bg-teal-900/40 dark:text-white dark:placeholder:text-slate-500 dark:focus:border-amber-400 dark:focus:ring-amber-400/30 dark:aria-invalid:border-red-600"
+            className="w-full rounded-xl border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 transition-colors duration-200 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/30 aria-invalid:border-red-400 disabled:cursor-not-allowed disabled:opacity-60 dark:border-teal-800 dark:bg-teal-900/40 dark:text-white dark:placeholder:text-slate-500 dark:focus:border-amber-400 dark:focus:ring-amber-400/30 dark:aria-invalid:border-red-600"
             {...register("password", {
               required: "Ingresa tu contraseña.",
             })}
@@ -133,7 +143,8 @@ export function LoginForm({ onLogin }: LoginFormProps) {
         <button
           type="button"
           onClick={handleFillDemoCredentials}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 cursor-pointer dark:border-teal-800 dark:text-slate-300 dark:hover:bg-teal-900"
+          disabled={isSubmitting}
+          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 dark:border-teal-800 dark:text-slate-300 dark:hover:bg-teal-900"
         >
           <KeyRound className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />
           <span>Rellenar demo</span>
@@ -142,9 +153,16 @@ export function LoginForm({ onLogin }: LoginFormProps) {
         <button
           type="submit"
           disabled={isSubmitting}
-          className="rounded-xl bg-slate-900 px-5 py-2 text-sm font-medium text-white transition-colors hover:bg-slate-800 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 dark:bg-amber-500 dark:text-slate-950 dark:hover:bg-amber-400"
+          className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-5 py-2 text-sm font-medium text-white transition-colors hover:bg-slate-800 cursor-pointer disabled:cursor-not-allowed disabled:opacity-70 dark:bg-amber-500 dark:text-slate-950 dark:hover:bg-amber-400"
         >
-          Entrar
+          {isSubmitting ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              <span>Validando...</span>
+            </>
+          ) : (
+            "Entrar"
+          )}
         </button>
       </div>
     </form>
