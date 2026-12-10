@@ -6,13 +6,14 @@ import re
 from abc import ABC, abstractmethod
 
 from domain.errors import ValidationError
-
+from datetime import date 
 _ID_PATTERN = re.compile(r"[A-Za-z]{3}[0-9]{5}")
 
 MIN_PRICE, MAX_PRICE = 100, 3000
 MIN_HOURS, MAX_HOURS = 0, 24
 MAX_CONSUMPTION = 150
 CLASSIFICATIONS = ("A", "B", "C")
+STATUSES = ("under_review", "in_repair", "ready_for_pickup", "delivered")
 
 
 def _is_number(value) -> bool:
@@ -46,11 +47,27 @@ def _validate_hours(values) -> tuple:
                 f"Hours per day must be between {MIN_HOURS} and {MAX_HOURS}.")
     return tuple(values)  # tuple = immutable (replaces Java's .clone())
 
+def _validate_technician_id(value) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise ValidationError("The technician id is required.")
+    return value.strip()
+
+
+def _validate_status(value) -> str:
+    if value not in STATUSES:
+        raise ValidationError(f"Status must be one of: {', '.join(STATUSES)}.")
+    return value
+
+
+def _validate_date(value, label) -> date:
+    if not isinstance(value, date):
+        raise ValidationError(f"The {label} is not a valid date.")
+    return value
 
 class Device(ABC):
-    # Common data. It is abstract: only MechanicalDevice or ElectricalDevice are created.
+    # Clase abstracta para los equipos electricos y mecanicos
 
-    type = ""       # key used by the API ("mechanical" / "electrical")
+    type = ""       # Mecanico o Electrico
     label = ""      # text to display
 
     def __init__(self, id, hours_per_day, initial_cost_price):
@@ -70,6 +87,23 @@ class Device(ABC):
     def initial_cost_price(self) -> float:
         return self._initial_cost_price
 
+    @property
+    
+    def technician_id(self) -> str:
+        return self._technician_id
+
+    @property
+    def status(self) -> str:
+        return self._status
+
+    @property
+    def intake_date(self) -> date:
+        return self._intake_date
+
+    @property
+    def delivery_date(self):
+        return self._delivery_date
+    
     def total_hours(self) -> int:
         return sum(self._hours_per_day)
 

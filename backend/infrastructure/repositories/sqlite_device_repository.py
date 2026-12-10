@@ -1,6 +1,6 @@
 import json
 import sqlite3
-
+from datetime import date
 from domain.devices.factory import create_device
 
 
@@ -21,7 +21,11 @@ class SqliteDeviceRepository:
             "hours_per_day TEXT NOT NULL, "
             "initial_cost_cents INTEGER NOT NULL, "
             "classification TEXT, "
-            "consumption_kw_h REAL)"
+            "consumption_kw_h REAL, "
+            "technician_id TEXT NOT NULL, "
+            "status TEXT NOT NULL, "
+            "intake_date TEXT NOT NULL, "
+            "delivery_date TEXT)"
         )
         self._conn.commit()
 
@@ -29,7 +33,7 @@ class SqliteDeviceRepository:
         self._conn.execute(
             "INSERT INTO devices (id, device_type, hours_per_day, "
             "initial_cost_cents, classification, consumption_kw_h) "
-            "VALUES (?, ?, ?, ?, ?, ?)",
+            "VALUES (?, ?, ?, ?, ?, ?,?,?,?,?)",
             (
                 device.id,
                 device.type,
@@ -40,6 +44,11 @@ class SqliteDeviceRepository:
                 # Si el equipo no tiene ese atributo, se guarda None (NULL)
                 getattr(device, "classification", None),
                 getattr(device, "consumption_kw_h", None),
+                device.technician_id,
+                device.status,
+                device.intake_date.isoformat(),
+                # La fecha de entrega puede no existir todavía
+                device.delivery_date.isoformat() if device.delivery_date else None,
             ),
         )
         self._conn.commit()
@@ -66,4 +75,8 @@ class SqliteDeviceRepository:
             row["initial_cost_cents"] / 100,
             row["classification"],
             row["consumption_kw_h"],
+            technician_id=row["technician_id"],
+            status=row["status"],
+            intake_date=date.fromisoformat(row["intake_date"]),
+            delivery_date=date.fromisoformat(row["delivery_date"]) if row["delivery_date"] else None,
         )

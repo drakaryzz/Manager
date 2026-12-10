@@ -1,5 +1,5 @@
 from typing import Literal, Optional
-
+from datetime import date
 from pydantic import BaseModel
 
 
@@ -19,3 +19,18 @@ class DeviceOut(BaseModel):
     initial_cost_price: float
     details: str
     final_price: float
+
+class DeviceCreate(BaseModel):
+    # ...los campos que ya tienes...
+    technician_id: str
+    status: Literal["under_review", "in_repair", "ready_for_pickup", "delivered"] = "under_review"
+    intake_date: Optional[date] = None      # si no se envía, es hoy
+    delivery_date: Optional[date] = None
+
+
+class DeviceOut(BaseModel):
+    # ...los campos que ya tienes...
+    technician_id: str
+    status: str
+    intake_date: date
+    delivery_date: Optional[date]

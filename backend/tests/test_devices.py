@@ -1,24 +1,22 @@
+from datetime import date  
+
 import pytest
 
 URL = "/devices"
 
 
-@pytest.fixture
-def client(workshop_client):
-    # Devices are a workshop-specific module: the company must be a repair workshop
-    return workshop_client
-
-
 def mechanical(**overrides):
     data = {"device_type": "mechanical", "id": "ABC12345", "hours_per_day": [8, 6, 7],
-            "initial_cost_price": 500, "classification": "A"}
+            "initial_cost_price": 500, "classification": "A",
+            "technician_id": "T001"}  
     data.update(overrides)
     return data
 
 
 def electrical(**overrides):
     data = {"device_type": "electrical", "id": "ELE12345", "hours_per_day": [8, 6, 7],
-            "initial_cost_price": 500, "consumption_kw_h": 100}
+            "initial_cost_price": 500, "consumption_kw_h": 100,
+            "technician_id": "T001"}  
     data.update(overrides)
     return data
 
@@ -88,3 +86,55 @@ def test_list_devices(client):
     response = client.get(URL)
     assert response.status_code == 200
     assert len(response.json()) == 2
+
+
+# --- NUEVO: datos del taller (técnico, estado y fechas) ---
+
+def test_default_status_is_under_review(client):
+    body = client.post(URL, json=mechanical()).json()
+    # No se envió estado ni fecha de entrega: se usan los valores por defecto
+    assert body["status"] == "under_review"
+    assert body["delivery_date"] is None
+    assert body["technician_id"] == "T001"
+
+
+def test_intake_date_defaults_to_today(client):
+    body = client.post(URL, json=mechanical()).json()
+    assert body["intake_date"] == date.today().isoformat()
+
+
+def test_create_with_explicit_status_and_dates(client):
+    data = mechanical(status="delivered", intake_date="2026-12-01", delivery_date="2026-12-05")
+    body = client.post(URL, json=data).json()
+    assert body["status"] == "delivered"
+    assert body["intake_date"] == "2026-12-01"
+    assert body["delivery_date"] == "2026-12-05"
+
+
+def test_invalid_status(client):
+    assert client.post(URL, json=mechanical(status="roto")).status_code == 422
+
+
+def test_delivery_before_intake(client):
+    data = mechanical(intake_date="2026-12-05", delivery_date="2026-12-01")
+    assert client.post(URL, json=data).status_code == 422
+
+
+def test_technician_is_required(client):
+    data = mechanical()
+    del data["technician_id"]
+    assert client.post(URL, json=data).status_code == 422
+
+
+def test_blank_technician_is_rejected(client):
+    assert client.post(URL, json=mechanical(technician_id="   ")).status_code == 422
+
+
+def test_new_fields_are_saved_in_the_database(client):
+    # Se crea con datos del taller y se vuelve a leer: comprueba las columnas nuevas de SQLite
+    data = mechanical(technician_id="T007", status="in_repair", intake_date="2026-12-01")
+    client.post(URL, json=data)
+    body = client.get(f"{URL}/ABC12345").json()
+    assert body["technician_id"] == "T007"
+    assert body["status"] == "in_repair"
+    assert body["intake_date"] == "2026-12-01"

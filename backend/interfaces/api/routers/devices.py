@@ -19,6 +19,10 @@ def _to_out(device: Device) -> DeviceOut:
         initial_cost_price=device.initial_cost_price,
         details=device.details(),
         final_price=device.calculate_final_price(DEFAULT_HOURLY_RATE),
+        technician_id=device.technician_id,    # NUEVO
+        status=device.status,                  # NUEVO
+        intake_date=device.intake_date,        # NUEVO
+        delivery_date=device.delivery_date,    # NUEVO
     )
 
 
@@ -31,6 +35,10 @@ def create_device(payload: DeviceCreate, repo=Depends(get_device_repository)):
         initial_cost_price=payload.initial_cost_price,
         classification=payload.classification,
         consumption_kw_h=payload.consumption_kw_h,
+        technician_id=payload.technician_id,   # NUEVO
+        status=payload.status,                 # NUEVO
+        intake_date=payload.intake_date,       # NUEVO
+        delivery_date=payload.delivery_date,   # NUEVO
     )
     if repo.get(device.id) is not None:
         raise HTTPException(status_code=409, detail="Device already exists")
