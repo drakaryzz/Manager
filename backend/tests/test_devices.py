@@ -1,4 +1,4 @@
-from datetime import date  
+from datetime import date
 
 import pytest
 
@@ -8,7 +8,7 @@ URL = "/devices"
 def mechanical(**overrides):
     data = {"device_type": "mechanical", "id": "ABC12345", "hours_per_day": [8, 6, 7],
             "initial_cost_price": 500, "classification": "A",
-            "technician_id": "T001"}  
+            "technician_id": "T001"}
     data.update(overrides)
     return data
 
@@ -16,7 +16,7 @@ def mechanical(**overrides):
 def electrical(**overrides):
     data = {"device_type": "electrical", "id": "ELE12345", "hours_per_day": [8, 6, 7],
             "initial_cost_price": 500, "consumption_kw_h": 100,
-            "technician_id": "T001"}  
+            "technician_id": "T001"}
     data.update(overrides)
     return data
 
@@ -88,11 +88,11 @@ def test_list_devices(client):
     assert len(response.json()) == 2
 
 
-# --- NUEVO: datos del taller (técnico, estado y fechas) ---
+# --- Workshop data (technician, status and dates) ---
 
 def test_default_status_is_under_review(client):
     body = client.post(URL, json=mechanical()).json()
-    # No se envió estado ni fecha de entrega: se usan los valores por defecto
+    # No status or delivery date was sent: the defaults are used
     assert body["status"] == "under_review"
     assert body["delivery_date"] is None
     assert body["technician_id"] == "T001"
@@ -131,10 +131,65 @@ def test_blank_technician_is_rejected(client):
 
 
 def test_new_fields_are_saved_in_the_database(client):
-    # Se crea con datos del taller y se vuelve a leer: comprueba las columnas nuevas de SQLite
+    # Create with workshop data and read it back: checks the new SQLite columns
     data = mechanical(technician_id="T007", status="in_repair", intake_date="2026-12-01")
     client.post(URL, json=data)
     body = client.get(f"{URL}/ABC12345").json()
     assert body["technician_id"] == "T007"
     assert body["status"] == "in_repair"
     assert body["intake_date"] == "2026-12-01"
+
+
+# --- PATCH /devices/{id}/status ---
+
+def test_patch_status_advances_one_step(client):
+    client.post(URL, json=mechanical())
+    response = client.patch(f"{URL}/ABC12345/status", json={"status": "in_repair"})
+    assert response.status_code == 200
+    assert response.json()["status"] == "in_repair"
+
+
+def test_patch_status_is_saved_in_the_database(client):
+    client.post(URL, json=mechanical())
+    client.patch(f"{URL}/ABC12345/status", json={"status": "in_repair"})
+    assert client.get(f"{URL}/ABC12345").json()["status"] == "in_repair"
+
+
+def test_patch_status_repeated_is_rejected(client):
+    client.post(URL, json=mechanical())
+    client.patch(f"{URL}/ABC12345/status", json={"status": "in_repair"})
+    response = client.patch(f"{URL}/ABC12345/status", json={"status": "in_repair"})
+    assert response.status_code == 422
+
+
+def test_patch_status_cannot_skip_a_step(client):
+    client.post(URL, json=mechanical())
+    response = client.patch(f"{URL}/ABC12345/status", json={"status": "ready_for_pickup"})
+    assert response.status_code == 422
+
+
+def test_patch_status_invalid_value(client):
+    client.post(URL, json=mechanical())
+    response = client.patch(f"{URL}/ABC12345/status", json={"status": "roto"})
+    assert response.status_code == 422
+
+
+def test_patch_delivered_without_date_is_rejected(client):
+    client.post(URL, json=mechanical(status="ready_for_pickup"))
+    response = client.patch(f"{URL}/ABC12345/status", json={"status": "delivered"})
+    assert response.status_code == 422
+
+
+def test_patch_delivered_with_date_is_saved(client):
+    client.post(URL, json=mechanical(status="ready_for_pickup", intake_date="2026-12-01"))
+    response = client.patch(f"{URL}/ABC12345/status",
+                            json={"status": "delivered", "delivery_date": "2026-12-05"})
+    assert response.status_code == 200
+    body = client.get(f"{URL}/ABC12345").json()
+    assert body["status"] == "delivered"
+    assert body["delivery_date"] == "2026-12-05"
+
+
+def test_patch_status_device_not_found(client):
+    response = client.patch(f"{URL}/ZZZ99999/status", json={"status": "in_repair"})
+    assert response.status_code == 404

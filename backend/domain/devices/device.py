@@ -1,12 +1,13 @@
-#Workshop equipment: abstract base class and its two types.
+# Workshop equipment: abstract base class and its two types.
 
 from __future__ import annotations
 
 import re
 from abc import ABC, abstractmethod
+from datetime import date
 
 from domain.errors import ValidationError
-from datetime import date 
+
 _ID_PATTERN = re.compile(r"[A-Za-z]{3}[0-9]{5}")
 
 MIN_PRICE, MAX_PRICE = 100, 3000
@@ -47,6 +48,7 @@ def _validate_hours(values) -> tuple:
                 f"Hours per day must be between {MIN_HOURS} and {MAX_HOURS}.")
     return tuple(values)  # tuple = immutable (replaces Java's .clone())
 
+
 def _validate_technician_id(value) -> str:
     if not isinstance(value, str) or not value.strip():
         raise ValidationError("The technician id is required.")
@@ -64,16 +66,29 @@ def _validate_date(value, label) -> date:
         raise ValidationError(f"The {label} is not a valid date.")
     return value
 
-class Device(ABC):
-    # Clase abstracta para los equipos electricos y mecanicos
 
-    type = ""       # Mecanico o Electrico
+class Device(ABC):
+    # Abstract class for the electrical and mechanical devices
+
+    type = ""       # mechanical or electrical
     label = ""      # text to display
 
-    def __init__(self, id, hours_per_day, initial_cost_price):
+    def __init__(self, id, hours_per_day, initial_cost_price, *, technician_id,
+                 status="under_review", intake_date=None, delivery_date=None):
         self._id = _validate_id(id)
         self._hours_per_day = _validate_hours(hours_per_day)
         self._initial_cost_price = _validate_price(initial_cost_price)
+        self._technician_id = _validate_technician_id(technician_id)
+        self._status = _validate_status(status)
+        # If no intake date is given, the device enters today
+        self._intake_date = _validate_date(intake_date or date.today(), "intake date")
+        self._delivery_date = (
+            _validate_date(delivery_date, "delivery date") if delivery_date is not None else None
+        )
+        if self._delivery_date is not None and self._delivery_date < self._intake_date:
+            raise ValidationError("The delivery date cannot be before the intake date.")
+        if self._status == "delivered" and self._delivery_date is None:
+            raise ValidationError("A delivered device needs a delivery date.")
 
     @property
     def id(self) -> str:
@@ -88,7 +103,6 @@ class Device(ABC):
         return self._initial_cost_price
 
     @property
-    
     def technician_id(self) -> str:
         return self._technician_id
 
@@ -103,9 +117,31 @@ class Device(ABC):
     @property
     def delivery_date(self):
         return self._delivery_date
-    
+
     def total_hours(self) -> int:
         return sum(self._hours_per_day)
+
+    def change_status(self, new_status, delivery_date=None) -> None:
+        """Move the device exactly one step forward in the repair flow."""
+        # 1) Validate everything first; nothing is modified until the end
+        new_status = _validate_status(new_status)
+        if STATUSES.index(new_status) != STATUSES.index(self._status) + 1:
+            raise ValidationError(
+                f"Status cannot change from '{self._status}' to '{new_status}'.")
+
+        new_delivery_date = self._delivery_date
+        if new_status == "delivered":
+            if delivery_date is None:
+                raise ValidationError("A delivered device needs a delivery date.")
+            new_delivery_date = _validate_date(delivery_date, "delivery date")
+            if new_delivery_date < self._intake_date:
+                raise ValidationError("The delivery date cannot be before the intake date.")
+        elif delivery_date is not None:
+            raise ValidationError("The delivery date can only be set when delivering.")
+
+        # 2) Everything is valid: now it is safe to change the device
+        self._status = new_status
+        self._delivery_date = new_delivery_date
 
     @abstractmethod
     def calculate_final_price(self, hourly_rate: float) -> float:
@@ -114,6 +150,3 @@ class Device(ABC):
     @abstractmethod
     def details(self) -> str:
         """Text with the specific data for the type (classification or consumption)."""
-
-
-
