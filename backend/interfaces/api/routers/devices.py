@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from domain.devices.device import Device
 from domain.devices.factory import create_device as build_device
 from interfaces.api.dependencies import get_device_repository
-from interfaces.api.schemas.devices import DeviceCreate, DeviceOut
+from interfaces.api.schemas.devices import DeviceCreate, DeviceOut, StatusUpdate
 
 router = APIRouter()
 
@@ -19,6 +19,10 @@ def _to_out(device: Device) -> DeviceOut:
         initial_cost_price=device.initial_cost_price,
         details=device.details(),
         final_price=device.calculate_final_price(DEFAULT_HOURLY_RATE),
+        technician_id=device.technician_id,
+        status=device.status,
+        intake_date=device.intake_date,
+        delivery_date=device.delivery_date,
     )
 
 
@@ -31,6 +35,10 @@ def create_device(payload: DeviceCreate, repo=Depends(get_device_repository)):
         initial_cost_price=payload.initial_cost_price,
         classification=payload.classification,
         consumption_kw_h=payload.consumption_kw_h,
+        technician_id=payload.technician_id,
+        status=payload.status,
+        intake_date=payload.intake_date,
+        delivery_date=payload.delivery_date,
     )
     if repo.get(device.id) is not None:
         raise HTTPException(status_code=409, detail="Device already exists")
@@ -48,4 +56,16 @@ def get_device(device_id: str, repo=Depends(get_device_repository)):
     device = repo.get(device_id.strip().upper())
     if device is None:
         raise HTTPException(status_code=404, detail="Device not found")
+    return _to_out(device)
+
+
+@router.patch("/{device_id}/status", response_model=DeviceOut)
+def change_device_status(device_id: str, payload: StatusUpdate,
+                         repo=Depends(get_device_repository)):
+    device = repo.get(device_id.strip().upper())
+    if device is None:
+        raise HTTPException(status_code=404, detail="Device not found")
+    # ValidationError (422) is raised by the domain if the change is not allowed
+    device.change_status(payload.status, payload.delivery_date)
+    repo.update(device)
     return _to_out(device)
