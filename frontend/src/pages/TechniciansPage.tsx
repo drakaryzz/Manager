@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { RotateCcw, UserPlus, X } from "lucide-react";
+import { RotateCcw, Search, UserPlus, X } from "lucide-react";
 import {
   TechnicianTable,
   type TechnicianSortColumn,
@@ -16,6 +16,14 @@ type PendingAction = { type: "delete"; id: string } | { type: "reset" } | null;
 
 interface TechniciansPageProps {
   initialSort?: SortState<TechnicianSortColumn> | null;
+}
+
+// Normaliza texto para búsquedas: minúsculas y sin acentos
+function normalizeText(value: string): string {
+  return value
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
 }
 
 export function TechniciansPage({ initialSort }: TechniciansPageProps) {
@@ -39,6 +47,7 @@ export function TechniciansPage({ initialSort }: TechniciansPageProps) {
   }, [equipment]);
 
   const [isFormOpen, setIsFormOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
   const [specialtyFilter, setSpecialtyFilter] = useState("");
   const [pendingAction, setPendingAction] = useState<PendingAction>(null);
 
@@ -64,20 +73,29 @@ export function TechniciansPage({ initialSort }: TechniciansPageProps) {
   }, [specialties, specialtyFilter]);
 
   const displayedTechnicians = useMemo(() => {
-    const filtered = specialtyFilter
-      ? technicians.filter((t) => t.specialty === specialtyFilter)
-      : technicians;
+    const query = normalizeText(searchQuery.trim());
+
+    const filtered = technicians.filter((t) => {
+      const matchesSpecialty =
+        !specialtyFilter || t.specialty === specialtyFilter;
+      const matchesQuery =
+        !query ||
+        normalizeText(`${t.id} ${t.name} ${t.lastName}`).includes(query);
+      return matchesSpecialty && matchesQuery;
+    });
 
     return applySort(filtered, sort, {
       id: (a, b) => a.id.localeCompare(b.id),
       hours: (a, b) => a.maxWeeklyHours - b.maxWeeklyHours,
       status: (a, b) => Number(a.active) - Number(b.active),
     });
-  }, [technicians, specialtyFilter, sort]);
+  }, [technicians, specialtyFilter, searchQuery, sort]);
 
-  const hasActiveFilters = specialtyFilter !== "" || sort.column !== null;
+  const hasActiveFilters =
+    searchQuery !== "" || specialtyFilter !== "" || sort.column !== null;
 
   const clearFilters = () => {
+    setSearchQuery("");
     setSpecialtyFilter("");
     resetSort();
   };
@@ -137,6 +155,28 @@ export function TechniciansPage({ initialSort }: TechniciansPageProps) {
         {/* Barra de filtros */}
         <div className="flex flex-wrap items-end justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm transition-colors duration-300 dark:border-teal-900 dark:bg-teal-950 dark:shadow-lg dark:shadow-teal-950/40">
           <div className="flex flex-wrap items-end gap-3">
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Buscar por nombre, apellido o ID…"
+                aria-label="Buscar técnicos"
+                className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-9 text-sm text-slate-800 shadow-sm placeholder:text-slate-400 transition-colors duration-200 focus:border-amber-400 focus:outline-none focus:ring-4 focus:ring-amber-500/15 dark:border-teal-800 dark:bg-teal-900/60 dark:text-slate-200 dark:placeholder:text-slate-500 sm:w-64"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery("")}
+                  aria-label="Limpiar búsqueda"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600 cursor-pointer dark:hover:bg-teal-900 dark:hover:text-slate-300"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+
             <SpecialtyFilter
               value={specialtyFilter}
               options={specialties}
