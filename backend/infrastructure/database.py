@@ -7,7 +7,7 @@ def get_db_path():
     explicit = os.getenv("MANAGER_DB_PATH")
     if explicit:
         return Path(explicit)
-    return Path.home() / "home/camilo/Proyecto/Manager/DB" / "manager.db"
+    return Path(__file__).resolve().parents[2] / "DB" / "manager.db"
 
 
 
