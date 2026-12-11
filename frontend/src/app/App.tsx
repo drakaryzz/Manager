@@ -8,6 +8,8 @@ import { DashboardPage } from "@/pages/DashboardPage";
 import { TechniciansPage } from "@/pages/TechniciansPage";
 import { EquipmentPage } from "@/pages/EquipmentPage";
 import { SettingsPage } from "@/pages/SettingsPage";
+import type { TechnicianSortColumn } from "@/features/technicians/TechnicianTable";
+import type { SortState } from "@/lib/tableSort";
 import type { SectionId } from "@/types/navigation";
 import type { Workshop } from "@/types/workshop";
 
@@ -16,14 +18,21 @@ function renderSection(
   sectionId: SectionId,
   workshop: Workshop,
   onSaveWorkshop: (workshop: Workshop) => void,
+  onViewTechnicians: () => void,
+  technicianInitialSort: SortState<TechnicianSortColumn> | null,
 ) {
   switch (sectionId) {
     case "summary":
-      return <DashboardPage />;
+      return (
+        <DashboardPage
+          hourlyRate={workshop.hourlyRate}
+          onViewTechnicians={onViewTechnicians}
+        />
+      );
     case "equipment":
       return <EquipmentPage hourlyRate={workshop.hourlyRate} />;
     case "technicians":
-      return <TechniciansPage />;
+      return <TechniciansPage initialSort={technicianInitialSort} />;
     case "settings":
       return <SettingsPage workshop={workshop} onSave={onSaveWorkshop} />;
     case "reports":
@@ -43,6 +52,21 @@ export function App() {
   const { theme, toggleTheme } = useTheme();
   const { workshop, updateWorkshop } = useWorkshop();
   const [activeSection, setActiveSection] = useState<SectionId>("summary");
+  // Orden con el que se abre Técnicos (solo cuando se llega desde el dashboard)
+  const [technicianInitialSort, setTechnicianInitialSort] =
+    useState<SortState<TechnicianSortColumn> | null>(null);
+
+  // Navegación normal (menú): Técnicos se abre sin orden
+  const handleNavigate = (section: SectionId) => {
+    setTechnicianInitialSort(null);
+    setActiveSection(section);
+  };
+
+  // Botón del dashboard: Técnicos se abre con más horas primero
+  const handleViewTechnicians = () => {
+    setTechnicianInitialSort({ column: "hours", direction: "desc" });
+    setActiveSection("technicians");
+  };
 
   if (!isAuthenticated) {
     return <LoginPage onLogin={login} />;
@@ -57,9 +81,15 @@ export function App() {
       onLogout={logout}
       workshop={workshop}
       activeSection={activeSection}
-      onNavigate={setActiveSection}
+      onNavigate={handleNavigate}
     >
-      {renderSection(activeSection, workshop, updateWorkshop)}
+      {renderSection(
+        activeSection,
+        workshop,
+        updateWorkshop,
+        handleViewTechnicians,
+        technicianInitialSort,
+      )}
     </AppLayout>
   );
 }

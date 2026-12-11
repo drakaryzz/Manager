@@ -1,5 +1,14 @@
+import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { KeyRound, Loader2, Lock, User, Wrench } from "lucide-react";
+import {
+  Eye,
+  EyeOff,
+  KeyRound,
+  Loader2,
+  Lock,
+  User,
+  Wrench,
+} from "lucide-react";
 import type { LoginCredentials } from "./authTypes.ts";
 import { DEMO_ADMIN_CREDENTIALS } from "./authService.ts";
 
@@ -13,6 +22,8 @@ const SIMULATED_LOGIN_DELAY_MS = 900;
 
 // Formulario de inicio de sesión para el administrador del taller
 export function LoginForm({ onLogin }: LoginFormProps) {
+  const [showPassword, setShowPassword] = useState(false);
+
   const {
     register,
     handleSubmit,
@@ -120,16 +131,34 @@ export function LoginForm({ onLogin }: LoginFormProps) {
           <Lock className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400 dark:text-slate-500" />
           <input
             id="password"
-            type="password"
+            type={showPassword ? "text" : "password"}
             autoComplete="current-password"
             placeholder="••••••••"
             disabled={isSubmitting}
             aria-invalid={!!errors.password}
-            className="w-full rounded-xl border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 transition-colors duration-200 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/30 aria-invalid:border-red-400 disabled:cursor-not-allowed disabled:opacity-60 dark:border-teal-800 dark:bg-teal-900/40 dark:text-white dark:placeholder:text-slate-500 dark:focus:border-amber-400 dark:focus:ring-amber-400/30 dark:aria-invalid:border-red-600"
+            className="w-full rounded-xl border border-slate-300 bg-white py-2 pl-9 pr-10 text-sm text-slate-900 placeholder:text-slate-400 transition-colors duration-200 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/30 aria-invalid:border-red-400 disabled:cursor-not-allowed disabled:opacity-60 dark:border-teal-800 dark:bg-teal-900/40 dark:text-white dark:placeholder:text-slate-500 dark:focus:border-amber-400 dark:focus:ring-amber-400/30 dark:aria-invalid:border-red-600"
             {...register("password", {
               required: "Ingresa tu contraseña.",
             })}
           />
+          <button
+            type="button"
+            onClick={() => setShowPassword((prev) => !prev)}
+            disabled={isSubmitting}
+            aria-label={
+              showPassword ? "Ocultar contraseña" : "Mostrar contraseña"
+            }
+            aria-pressed={showPassword}
+            aria-controls="password"
+            title={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
+            className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-slate-400 transition-colors duration-200 hover:bg-slate-100 hover:text-slate-600 focus:outline-none focus:ring-2 focus:ring-amber-500/40 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 dark:text-slate-500 dark:hover:bg-teal-900/60 dark:hover:text-slate-300"
+          >
+            {showPassword ? (
+              <EyeOff className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <Eye className="h-4 w-4" aria-hidden="true" />
+            )}
+          </button>
         </div>
         {errors.password && (
           <p className="text-xs text-red-600 dark:text-red-400">
