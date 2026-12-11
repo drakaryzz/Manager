@@ -19,6 +19,7 @@ export interface DayLoadStats {
 export interface TechnicianLoadStats {
   technicianId: string;
   technicianName: string;
+  technicianLastName: string;
   totalHours: number;
   maxWeeklyHours: number;
   isOverloaded: boolean;

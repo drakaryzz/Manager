@@ -9,12 +9,16 @@ import { TechnicianForm } from "@/features/technicians/TechnicianForm";
 import { SpecialtyFilter } from "@/features/technicians/SpecialtyFilter";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useEquipment } from "@/features/equipment/useEquipment";
-import { applySort, useTableSort } from "@/lib/tableSort";
+import { applySort, useTableSort, type SortState } from "@/lib/tableSort";
 
 // Acción que está esperando confirmación del usuario
 type PendingAction = { type: "delete"; id: string } | { type: "reset" } | null;
 
-export function TechniciansPage() {
+interface TechniciansPageProps {
+  initialSort?: SortState<TechnicianSortColumn> | null;
+}
+
+export function TechniciansPage({ initialSort }: TechniciansPageProps) {
   const {
     technicians,
     createTechnician,
@@ -42,7 +46,7 @@ export function TechniciansPage() {
     sort,
     cycle,
     reset: resetSort,
-  } = useTableSort<TechnicianSortColumn>();
+  } = useTableSort<TechnicianSortColumn>(initialSort);
 
   const specialties = useMemo(
     () =>

@@ -28,11 +28,13 @@ export function applySort<T, K extends string>(
   return [...items].sort((a, b) => compare(a, b) * factor);
 }
 
-export function useTableSort<K extends string>() {
-  const [sort, setSort] = useState<SortState<K>>({
-    column: null,
-    direction: null,
-  });
+// initialSort es opcional: permite abrir la tabla ya ordenada (p. ej. desde el dashboard)
+export function useTableSort<K extends string>(
+  initialSort?: SortState<K> | null,
+) {
+  const [sort, setSort] = useState<SortState<K>>(
+    initialSort ?? { column: null, direction: null },
+  );
 
   const cycle = useCallback((column: K) => {
     setSort((prev) => cycleSort(prev, column));
