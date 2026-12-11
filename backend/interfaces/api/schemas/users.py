@@ -1,0 +1,27 @@
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+Role = Literal["admin", "user"]
+
+
+class LoginRequest(BaseModel):
+    username: str = Field(max_length=50)
+    password: str = Field(max_length=128)
+
+
+class UserCreate(BaseModel):
+    username: str = Field(max_length=50)
+    password: str = Field(max_length=128)
+    role: Role = "user"
+
+
+class UserOut(BaseModel):
+    username: str
+    role: str
+
+
+class TokenOut(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    user: UserOut
