@@ -1,120 +1,94 @@
 from __future__ import annotations
 
-import re
+import logging
 import time
 
-from infrastructure.security.crypto import derive_key
-from domain.errors import Conflict, AuthenticationError, ValidationError, NotFound
-from domain.users.user import ADMIN, User
+from domain.errors import AuthenticationError, Conflict
+from domain.users.user import ADMIN_ROLE, USER_ROLE, User, derive_key
 
-MAX_ATTEMPTS = 3           # same as in TVentanaLogin
+logger = logging.getLogger(__name__)
+
+MAX_ATTEMPTS = 3           # failed attempts allowed
 LOCK_SECONDS = 300         # after 3 failures, 5 minutes locked out
-_NAME_PATTERN = re.compile(r"[A-Za-z0-9_.-]{3,20}")
+_MAX_TRACKED_NAMES = 10_000
+
+ADMIN_USERNAME = "admin"
+USER_USERNAME = "taller"
 
 
-class UserManager:
+class LoginThrottle:
+    """Counts failed logins per name and locks the name for a while after too many."""
+
     def __init__(self, clock=time.monotonic):
         self._clock = clock
-        self._users: list[User] = []
         self._failures: dict[str, list] = {}   # normalized name -> [failures, locked_until]
-        # Initial users (change these passwords before real deployment)
-        self.add("admin", "admin")
-        self.add("taller", "prueba")
 
     @staticmethod
     def _key(name) -> str:
         # Single rule for comparing names: case-insensitive
         return str(name).strip().lower()
 
-    # ---------- authentication ----------
-    def authenticate(self, name: str, password: str) -> User:
-        now = self._clock()
-        key = self._key(name)
-        state = self._failures.get(key)
-        if state and state[1] > now:
+    def check(self, name) -> None:
+        state = self._failures.get(self._key(name))
+        if state and state[1] > self._clock():
             raise AuthenticationError("Too many failed attempts. Please try again later.")
 
-        user = self._find(name)
+    def record_failure(self, name) -> None:
+        if len(self._failures) > _MAX_TRACKED_NAMES:   # the dict cannot grow without limit
+            self._failures.clear()
+        state = self._failures.setdefault(self._key(name), [0, 0.0])
+        state[0] += 1
+        if state[0] >= MAX_ATTEMPTS:
+            state[0] = 0
+            state[1] = self._clock() + LOCK_SECONDS
+
+    def reset(self, name=None) -> None:
+        if name is None:
+            self._failures.clear()
+        else:
+            self._failures.pop(self._key(name), None)
+
+
+class UserManager:
+    def __init__(self, repo, throttle: LoginThrottle):
+        self._repo = repo
+        self._throttle = throttle
+
+    def authenticate(self, name: str, password: str) -> User:
+        self._throttle.check(name)
+
+        user = self._repo.get(name)
         if user is not None:
-            is_valid = user.verify_password(password)
+            if user.verify_password(password):
+                self._throttle.reset(name)
+                return user
         else:
             # Spend the same computation time even if the user does not exist,
             # so the delay does not reveal whether the name exists.
             derive_key(password, b"0" * 16)
-            is_valid = False
 
-        if is_valid:
-            self._failures.pop(key, None)
-            return user
-
-        if len(self._failures) > 10_000:   # cap so the dict cannot grow without limit
-            self._failures.clear()
-        state = self._failures.setdefault(key, [0, 0.0])
-        state[0] += 1
-        if state[0] >= MAX_ATTEMPTS:
-            state[0] = 0
-            state[1] = now + LOCK_SECONDS
+        self._throttle.record_failure(name)
+        # The same message for "wrong name" and "wrong password"
         raise AuthenticationError("Incorrect username or password.")
 
-    # ---------- CRUD ----------
-    def list_all(self) -> list[User]:
-        return list(self._users)
-
-    def contains(self, user: User) -> bool:
-        return any(u is user for u in self._users)
-
-    def _find(self, name: str):
-        key = self._key(name)
-        return next((u for u in self._users if u.name.lower() == key), None)
-
-    @staticmethod
-    def _validate_name(name) -> None:
-        if not isinstance(name, str) or not _NAME_PATTERN.fullmatch(name):
-            raise ValidationError(
-                "The username must be 3 to 20 characters long (letters, digits, _ . -) with no spaces.")
-
-    @staticmethod
-    def _validate_password(password) -> None:
-        if not isinstance(password, str) or len(password) < 4:
-            raise ValidationError("The password must be at least 4 characters long.")
-
-    def add(self, name: str, password: str) -> User:
-        self._validate_name(name)
-        self._validate_password(password)
-        if self._find(name):
-            raise Conflict(f"User {name} already exists.")
-        user = User(name, password)
-        self._users.append(user)
+    def create(self, name: str, password: str, role: str = USER_ROLE) -> User:
+        user = User.create(name, password, role)   # validates and hashes the password
+        self._repo.add(user)                       # raises Conflict if the name already exists
         return user
 
-    def update(self, current_name: str, new_name: str, new_password: str = "") -> User:
-        """If new_password is empty the current one is kept. admin cannot change its name."""
-        u = self._find(current_name)
-        if u is None:
-            raise NotFound(f"User {current_name} does not exist.")
-        if u.is_admin and new_name != ADMIN:
-            raise ValidationError("The admin user's name cannot be changed.")
-        self._validate_name(new_name)
-        password_changes = bool(new_password)
-        if password_changes:
-            self._validate_password(new_password)
-        other = self._find(new_name)
-        if other is not None and other is not u:
-            raise Conflict(f"User {new_name} already exists.")
-        old_key = self._key(u.name)
-        u.name = new_name
-        if self._key(new_name) != old_key:
-            # Failed attempts / lockout belonged to the old name
-            self._failures.pop(old_key, None)
-        if password_changes:
-            u.change_password(new_password)
-        return u
+    def list_all(self) -> list[User]:
+        return self._repo.list_all()
 
-    def delete(self, name: str) -> None:
-        u = self._find(name)
-        if u is None:
-            raise NotFound(f"User {name} does not exist.")
-        if u.is_admin:
-            raise ValidationError("The admin user cannot be deleted.")
-        self._users.remove(u)
-        self._failures.pop(self._key(u.name), None)
+
+def ensure_default_users(repo, admin_password: str, user_password: str) -> None:
+    """If there are no users yet, creates the initial admin and the common user."""
+    if repo.count() > 0:
+        return
+    try:
+        repo.add(User.create(ADMIN_USERNAME, admin_password, ADMIN_ROLE))
+        repo.add(User.create(USER_USERNAME, user_password, USER_ROLE))
+    except Conflict:
+        return   # another request created them at the same time
+    logger.warning("Initial users created: '%s' (admin) and '%s' (user). "
+                   "Change their passwords before a real deployment.",
+                   ADMIN_USERNAME, USER_USERNAME)

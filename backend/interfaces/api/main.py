@@ -1,9 +1,9 @@
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
-from domain.errors import ValidationError
+from domain.errors import AuthenticationError, Conflict, NotFound, ValidationError
 
-from interfaces.api.routers import devices
+from interfaces.api.routers import devices, users
 
 app = FastAPI(title="Manager", description="API del taller de reparaciones")
 
@@ -14,4 +14,22 @@ async def domain_validation_handler(request: Request, exc: ValidationError):
     return JSONResponse(status_code=422, content={"detail": str(exc)})
 
 
+@app.exception_handler(Conflict)
+async def conflict_handler(request: Request, exc: Conflict):
+    return JSONResponse(status_code=409, content={"detail": str(exc)})
+
+
+@app.exception_handler(NotFound)
+async def not_found_handler(request: Request, exc: NotFound):
+    return JSONResponse(status_code=404, content={"detail": str(exc)})
+
+
+@app.exception_handler(AuthenticationError)
+async def authentication_handler(request: Request, exc: AuthenticationError):
+    return JSONResponse(status_code=401, content={"detail": str(exc)},
+                        headers={"WWW-Authenticate": "Bearer"})
+
+
 app.include_router(devices.router, prefix="/devices", tags=["devices"])
+app.include_router(users.auth_router, prefix="/auth", tags=["auth"])
+app.include_router(users.router, prefix="/users", tags=["users"])
