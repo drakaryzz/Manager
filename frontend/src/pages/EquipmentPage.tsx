@@ -7,7 +7,10 @@ import {
   EquipmentTable,
   type EquipmentSortColumn,
 } from "@/features/equipment/EquipmentTable";
-import { STATUS_ORDER } from "@/features/equipment/equipmentStatus";
+import {
+  STATUS_CONFIG,
+  STATUS_ORDER,
+} from "@/features/equipment/equipmentStatus";
 import { getNextEquipmentId } from "@/features/equipment/equipmentUtils";
 import { useEquipment } from "@/features/equipment/useEquipment";
 import { useTechnicians } from "@/features/technicians/useTechnicians";
@@ -23,6 +26,14 @@ interface EquipmentPageProps {
 // Acción que está esperando confirmación del usuario
 type PendingAction = { type: "delete"; id: string } | { type: "reset" } | null;
 
+// Normaliza texto para búsquedas: minúsculas y sin acentos
+function normalizeText(value: string): string {
+  return value
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+}
+
 export function EquipmentPage({ hourlyRate }: EquipmentPageProps) {
   const {
     equipment,
@@ -36,11 +47,21 @@ export function EquipmentPage({ hourlyRate }: EquipmentPageProps) {
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [pendingAction, setPendingAction] = useState<PendingAction>(null);
+  const [searchQuery, setSearchQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [technicianFilter, setTechnicianFilter] = useState("");
 
   const { sort, cycle } = useTableSort<EquipmentSortColumn>();
+
+  // Mapa id → nombre completo del técnico (para búsquedas)
+  const technicianNameById = useMemo(() => {
+    const map: Record<string, string> = {};
+    for (const t of technicians) {
+      map[t.id] = `${t.name} ${t.lastName}`;
+    }
+    return map;
+  }, [technicians]);
 
   // Si el técnico filtrado ya no existe, limpia el filtro
   useEffect(() => {
@@ -66,12 +87,25 @@ export function EquipmentPage({ hourlyRate }: EquipmentPageProps) {
   }, [equipment, hourlyRate]);
 
   const displayedEquipment = useMemo(() => {
-    const filtered = equipment.filter(
-      (item) =>
-        (!typeFilter || item.type === typeFilter) &&
-        (!statusFilter || item.status === statusFilter) &&
-        (!technicianFilter || item.technicianId === technicianFilter),
-    );
+    const query = normalizeText(searchQuery.trim());
+
+    const filtered = equipment.filter((item) => {
+      const matchesType = !typeFilter || item.type === typeFilter;
+      const matchesStatus = !statusFilter || item.status === statusFilter;
+      const matchesTechnician =
+        !technicianFilter || item.technicianId === technicianFilter;
+
+      const technicianName = technicianNameById[item.technicianId] ?? "";
+      const typeLabel = item.type === "mechanical" ? "Mecánico" : "Eléctrico";
+      const statusLabel = STATUS_CONFIG[item.status].label;
+      const matchesQuery =
+        !query ||
+        normalizeText(
+          `${item.id} ${technicianName} ${typeLabel} ${statusLabel}`,
+        ).includes(query);
+
+      return matchesType && matchesStatus && matchesTechnician && matchesQuery;
+    });
 
     return applySort(filtered, sort, {
       id: (a, b) => a.id.localeCompare(b.id),
@@ -84,12 +118,25 @@ export function EquipmentPage({ hourlyRate }: EquipmentPageProps) {
         (priceMap.get(a.id)?.totalHours ?? 0) -
         (priceMap.get(b.id)?.totalHours ?? 0),
     });
-  }, [equipment, typeFilter, statusFilter, technicianFilter, sort, priceMap]);
+  }, [
+    equipment,
+    typeFilter,
+    statusFilter,
+    technicianFilter,
+    searchQuery,
+    sort,
+    priceMap,
+    technicianNameById,
+  ]);
 
   const hasActiveFilters =
-    typeFilter !== "" || statusFilter !== "" || technicianFilter !== "";
+    searchQuery !== "" ||
+    typeFilter !== "" ||
+    statusFilter !== "" ||
+    technicianFilter !== "";
 
   const clearFilters = () => {
+    setSearchQuery("");
     setTypeFilter("");
     setStatusFilter("");
     setTechnicianFilter("");
@@ -169,12 +216,14 @@ export function EquipmentPage({ hourlyRate }: EquipmentPageProps) {
           typeFilter={typeFilter}
           statusFilter={statusFilter}
           technicianFilter={technicianFilter}
+          searchQuery={searchQuery}
           technicians={technicians}
           shownCount={displayedEquipment.length}
           totalCount={equipment.length}
           onTypeChange={setTypeFilter}
           onStatusChange={setStatusFilter}
           onTechnicianChange={setTechnicianFilter}
+          onSearchChange={setSearchQuery}
           onClear={clearFilters}
         />
 
@@ -184,7 +233,7 @@ export function EquipmentPage({ hourlyRate }: EquipmentPageProps) {
           hourlyRate={hourlyRate}
           emptyMessage={
             hasActiveFilters
-              ? "No hay equipos que coincidan con los filtros actuales."
+              ? "No hay equipos que coincidan con la búsqueda o los filtros actuales."
               : "No hay equipos registrados."
           }
           sort={sort}
