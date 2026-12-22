@@ -2,7 +2,7 @@ import type { LoginCredentials } from "@/features/auth/authTypes";
 import { LoginForm } from "@/features/auth/LoginForm";
 
 interface LoginPageProps {
-  onLogin: (credentials: LoginCredentials) => void;
+  onLogin: (credentials: LoginCredentials) => Promise<unknown>;
 }
 
 // Vista inicial de acceso: centra el formulario y bloquea el resto del sistema sin sesión
