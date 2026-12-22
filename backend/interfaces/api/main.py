@@ -3,7 +3,7 @@ from fastapi.responses import JSONResponse
 
 from domain.errors import AuthenticationError, Conflict, NotFound, ValidationError
 
-from interfaces.api.routers import devices, users
+from interfaces.api.routers import devices, technician, users
 
 app = FastAPI(title="Manager", description="API del taller de reparaciones")
 
@@ -31,5 +31,6 @@ async def authentication_handler(request: Request, exc: AuthenticationError):
 
 
 app.include_router(devices.router, prefix="/devices", tags=["devices"])
+app.include_router(technician.router, prefix="/technicians", tags=["technicians"])
 app.include_router(users.auth_router, prefix="/auth", tags=["auth"])
 app.include_router(users.router, prefix="/users", tags=["users"])

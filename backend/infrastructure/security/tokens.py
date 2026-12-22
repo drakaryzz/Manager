@@ -3,7 +3,8 @@ from datetime import datetime, timedelta, timezone
 import jwt
 
 from domain.errors import AuthenticationError
-from infrastructure.config import TOKEN_ALGORITHM, get_secret_key, get_token_minutes
+from infrastructure.config import TOKEN_ALGORITHM, get_token_minutes
+from infrastructure.security.key_store import get_secret_key
 
 
 def create_access_token(username: str) -> str:
@@ -17,9 +18,9 @@ def create_access_token(username: str) -> str:
 
 
 def decode_access_token(token: str) -> str:
-    """Returns the username inside the token, or raises AuthenticationError."""
+    """Devuelve el usuario que va en el token, o lanza AuthenticationError."""
     try:
-        # algorithms is fixed on purpose: never accept the algorithm the token asks for
+        # algorithms es fijo a propósito: nunca aceptar el algoritmo que pida el token
         payload = jwt.decode(token, get_secret_key(), algorithms=[TOKEN_ALGORITHM])
     except jwt.PyJWTError:
         raise AuthenticationError("Invalid or expired token.") from None
