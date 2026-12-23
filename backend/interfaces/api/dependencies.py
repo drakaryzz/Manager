@@ -7,13 +7,14 @@ from domain.users.user import User
 from infrastructure.config import get_seed_passwords
 from infrastructure.database import connect
 from infrastructure.repositories.sqlite_device_repository import SqliteDeviceRepository
+from infrastructure.repositories.sqlite_technician_repository import SqliteTechnicianRepository
 from infrastructure.repositories.sqlite_user_repository import SqliteUserRepository
 from infrastructure.security.tokens import decode_access_token
 
-# auto_error=False: we decide the error ourselves (401 with the right header)
+# auto_error=False: decidimos el error nosotros (401 con la cabecera correcta)
 _bearer = HTTPBearer(auto_error=False)
 
-# A single instance for the whole process: it must remember failed attempts between requests
+# Una sola instancia para todo el proceso: debe recordar los intentos fallidos entre peticiones
 _login_throttle = LoginThrottle()
 
 
@@ -31,9 +32,13 @@ def get_device_repository(conn=Depends(get_connection)) -> SqliteDeviceRepositor
     return SqliteDeviceRepository(conn)
 
 
+def get_technician_repository(conn=Depends(get_connection)) -> SqliteTechnicianRepository:
+    return SqliteTechnicianRepository(conn)
+
+
 def get_user_repository(conn=Depends(get_connection)) -> SqliteUserRepository:
     repo = SqliteUserRepository(conn)
-    # If the table is empty, the initial admin and common user are created
+    # Si la tabla está vacía, se crean el administrador y el usuario común iniciales
     admin_password, user_password = get_seed_passwords()
     ensure_default_users(repo, admin_password, user_password)
     return repo
@@ -53,8 +58,8 @@ def get_current_user(credentials: HTTPAuthorizationCredentials | None = Depends(
     if credentials is None:
         raise HTTPException(status_code=401, detail="Not authenticated",
                             headers={"WWW-Authenticate": "Bearer"})
-    username = decode_access_token(credentials.credentials)  # 401 if invalid or expired
-    # The user is read from the database each time: its current role is what counts
+    username = decode_access_token(credentials.credentials)  # 401 si es inválido o expiró
+    # El usuario se lee de la base de datos cada vez: cuenta su rol actual
     user = repo.get(username)
     if user is None:
         raise HTTPException(status_code=401, detail="Invalid or expired token.",
