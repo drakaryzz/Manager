@@ -3,10 +3,12 @@ export interface AdminUser {
   username: string;
   name: string;
   role: "admin";
+  avatarUrl?: string;
 }
 
 export interface AdminSession {
   user: AdminUser;
+  accessToken: string;
   loggedInAt: string;
 }
 

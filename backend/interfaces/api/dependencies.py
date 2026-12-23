@@ -1,81 +1,73 @@
 # backend/interfaces/api/dependencies.py
-from functools import lru_cache
+from fastapi import Depends, HTTPException
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from fastapi import Depends, HTTPException, status
+from app.users.user_service import LoginThrottle, UserManager, ensure_default_users
+from domain.users.user import User
+from infrastructure.config import get_seed_passwords
+from infrastructure.database import connect
+from infrastructure.repositories.sqlite_device_repository import SqliteDeviceRepository
+from infrastructure.repositories.sqlite_technician_repository import SqliteTechnicianRepository
+from infrastructure.repositories.sqlite_user_repository import SqliteUserRepository
+from infrastructure.security.tokens import decode_access_token
 
-from infrastructure.repositories.in_memory import InMemoryCompanyRepository, InMemoryRepository
+# auto_error=False: decidimos el error nosotros (401 con la cabecera correcta)
+_bearer = HTTPBearer(auto_error=False)
 
-
-@lru_cache
-def get_company_repository() -> InMemoryCompanyRepository:
-    return InMemoryCompanyRepository()
-
-
-@lru_cache
-def get_device_repository() -> InMemoryRepository:
-    return InMemoryRepository("id")
-
-
-@lru_cache
-def get_account_repository() -> InMemoryRepository:
-    return InMemoryRepository("code")
+# Una sola instancia para todo el proceso: debe recordar los intentos fallidos entre peticiones
+_login_throttle = LoginThrottle()
 
 
-@lru_cache
-def get_journal_entry_repository() -> InMemoryRepository:
-    return InMemoryRepository("id")
+def get_connection():
+    # Se abre una conexión por cada petición
+    conn = connect()
+    try:
+        yield conn
+    finally:
+        # Al terminar la petición, la conexión se cierra
+        conn.close()
 
 
-@lru_cache
-def get_employee_repository() -> InMemoryRepository:
-    return InMemoryRepository("id")
+def get_device_repository(conn=Depends(get_connection)) -> SqliteDeviceRepository:
+    return SqliteDeviceRepository(conn)
 
 
-@lru_cache
-def get_fixed_asset_repository() -> InMemoryRepository:
-    return InMemoryRepository("id")
+def get_technician_repository(conn=Depends(get_connection)) -> SqliteTechnicianRepository:
+    return SqliteTechnicianRepository(conn)
 
 
-@lru_cache
-def get_work_plan_repository() -> InMemoryRepository:
-    return InMemoryRepository("id")
+def get_user_repository(conn=Depends(get_connection)) -> SqliteUserRepository:
+    repo = SqliteUserRepository(conn)
+    # Si la tabla está vacía, se crean el administrador y el usuario común iniciales
+    admin_password, user_password = get_seed_passwords()
+    ensure_default_users(repo, admin_password, user_password)
+    return repo
 
 
-@lru_cache
-def get_inventory_repository() -> InMemoryRepository:
-    return InMemoryRepository("sku")
+def get_login_throttle() -> LoginThrottle:
+    return _login_throttle
 
 
-@lru_cache
-def get_evaluation_repository() -> InMemoryRepository:
-    return InMemoryRepository("id")
+def get_user_manager(repo=Depends(get_user_repository),
+                     throttle=Depends(get_login_throttle)) -> UserManager:
+    return UserManager(repo, throttle)
 
 
-_CACHED_PROVIDERS = (
-    get_company_repository, get_device_repository, get_account_repository,
-    get_journal_entry_repository, get_employee_repository, get_fixed_asset_repository,
-    get_work_plan_repository, get_inventory_repository, get_evaluation_repository,
-)
+def get_current_user(credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
+                     repo=Depends(get_user_repository)) -> User:
+    if credentials is None:
+        raise HTTPException(status_code=401, detail="Not authenticated",
+                            headers={"WWW-Authenticate": "Bearer"})
+    username = decode_access_token(credentials.credentials)  # 401 si es inválido o expiró
+    # El usuario se lee de la base de datos cada vez: cuenta su rol actual
+    user = repo.get(username)
+    if user is None:
+        raise HTTPException(status_code=401, detail="Invalid or expired token.",
+                            headers={"WWW-Authenticate": "Bearer"})
+    return user
 
 
-def reset_repositories() -> None:
-    """Empty every in-memory repository (used by the tests)."""
-    for provider in _CACHED_PROVIDERS:
-        provider.cache_clear()
-
-
-def require_module(module_key: str):
-    """Dependency that blocks a router unless its module is enabled for the company."""
-
-    def checker(company_repo=Depends(get_company_repository)) -> None:
-        company = company_repo.get()
-        if company is None:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="The company is not configured yet. Use PUT /company first.")
-        if not company.is_enabled(module_key):
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail=f"The module '{module_key}' is not enabled for this company type.")
-
-    return checker
+def require_admin(user: User = Depends(get_current_user)) -> User:
+    if not user.is_admin:
+        raise HTTPException(status_code=403, detail="Administrator privileges required")
+    return user

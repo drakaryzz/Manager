@@ -1,6 +1,9 @@
+from datetime import date
 from typing import Literal, Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
+
+Status = Literal["under_review", "in_repair", "ready_for_pickup", "delivered"]
 
 
 class DeviceCreate(BaseModel):
@@ -10,6 +13,29 @@ class DeviceCreate(BaseModel):
     initial_cost_price: float
     classification: Optional[str] = None      # mechanical only
     consumption_kw_h: Optional[float] = None  # electrical only
+    technician_id: str
+    status: Status = "under_review"
+    intake_date: Optional[date] = None        # if not sent, it is today
+    delivery_date: Optional[date] = None
+
+
+class DeviceUpdate(BaseModel):
+    # Only send the fields you want to correct.
+    # "forbid": sending id, status or any unknown field is an error (422)
+    model_config = ConfigDict(extra="forbid")
+
+    device_type: Optional[Literal["mechanical", "electrical"]] = None
+    hours_per_day: Optional[list[int]] = None
+    initial_cost_price: Optional[float] = None
+    classification: Optional[str] = None      # mechanical only
+    consumption_kw_h: Optional[float] = None  # electrical only
+    technician_id: Optional[str] = None
+    intake_date: Optional[date] = None
+
+
+class StatusUpdate(BaseModel):
+    status: Status                            # the next status in the flow
+    delivery_date: Optional[date] = None      # required only for "delivered"
 
 
 class DeviceOut(BaseModel):
@@ -19,3 +45,7 @@ class DeviceOut(BaseModel):
     initial_cost_price: float
     details: str
     final_price: float
+    technician_id: str
+    status: str
+    intake_date: date
+    delivery_date: Optional[date]

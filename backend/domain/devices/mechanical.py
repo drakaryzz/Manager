@@ -6,8 +6,8 @@ class MechanicalDevice(Device):
     type = "mechanical"
     label = "Mechanical"
 
-    def __init__(self, id, hours_per_day, initial_cost_price, classification):
-        super().__init__(id, hours_per_day, initial_cost_price)
+    def __init__(self, id, hours_per_day, initial_cost_price, classification, **workshop_data):
+        super().__init__(id, hours_per_day, initial_cost_price, **workshop_data)
         self.classification = classification  # goes through the setter (validates)
 
     @property

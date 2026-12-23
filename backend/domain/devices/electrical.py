@@ -1,4 +1,3 @@
-
 from domain.devices.device import Device, MAX_CONSUMPTION, _is_number
 from domain.errors import ValidationError
 
@@ -7,8 +6,9 @@ class ElectricalDevice(Device):
     type = "electrical"
     label = "Electrical"
 
-    def __init__(self, id, hours_per_day, initial_cost_price, consumption_kw_h):
-        super().__init__(id, hours_per_day, initial_cost_price)
+    # Equipo eléctrico
+    def __init__(self, id, hours_per_day, initial_cost_price, consumption_kw_h, **workshop_data):
+        super().__init__(id, hours_per_day, initial_cost_price, **workshop_data)
         if not _is_number(consumption_kw_h) or not (0 <= consumption_kw_h <= MAX_CONSUMPTION):
             raise ValidationError(f"Consumption Kw/h must be between 0 and {MAX_CONSUMPTION}.")
         self._consumption = float(consumption_kw_h)
