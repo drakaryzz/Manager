@@ -38,7 +38,7 @@ const KNOWN_MESSAGES: Record<string, string> = {
   "Technician has assigned devices.": "El técnico tiene equipos asignados.",
 };
 
-// Traducciones por patrón (errores de validación de FastAPI/Pydantic y similares)
+// Patrones para errores de validación de FastAPI/Pydantic y similares
 const PATTERN_MESSAGES: Array<[RegExp, string]> = [
   [/^Field required$/i, "Este campo es obligatorio."],
   [/^Input should be a valid integer/i, "Debe ser un número entero válido."],
@@ -56,7 +56,10 @@ const PATTERN_MESSAGES: Array<[RegExp, string]> = [
   [/^String should have at least (\d+)/i, "El texto es demasiado corto."],
   [/^String should have at most (\d+)/i, "El texto es demasiado largo."],
   [/^String should match pattern/i, "El formato del valor no es válido."],
-  [/^Value error, /i, ""], // quita el prefijo "Value error, "
+  [
+    /^The ID must be 8 characters long:\s*3 letters followed by 5 digits.*$/i,
+    "El ID debe tener 8 caracteres: 3 letras seguidas de 5 dígitos (ej. ABC12345).",
+  ],
 ];
 
 export class ApiError extends Error {
@@ -69,23 +72,33 @@ export class ApiError extends Error {
   }
 }
 
+// Limpia prefijos técnicos de Pydantic v2 antes de traducir
+function stripTechnicalPrefix(detail: string): string {
+  return detail
+    .trim()
+    .replace(/^Value error,\s*/i, "")
+    .replace(/^Assertion failed,\s*/i, "")
+    .trim();
+}
+
 export function translate(detail: string): string {
-  const trimmed = detail.trim();
+  const clean = stripTechnicalPrefix(detail);
+  if (!clean) return detail;
 
-  if (KNOWN_MESSAGES[trimmed]) return KNOWN_MESSAGES[trimmed];
+  if (KNOWN_MESSAGES[clean]) return KNOWN_MESSAGES[clean];
 
-  const lower = trimmed.toLowerCase();
+  const lower = clean.toLowerCase();
   for (const [key, value] of Object.entries(KNOWN_MESSAGES)) {
     if (key.toLowerCase() === lower) return value;
   }
 
   for (const [pattern, replacement] of PATTERN_MESSAGES) {
-    if (pattern.test(trimmed)) {
-      return trimmed.replace(pattern, replacement).trim();
+    if (pattern.test(clean)) {
+      return clean.replace(pattern, replacement).trim();
     }
   }
 
-  return trimmed;
+  return clean;
 }
 
 function getStoredToken(): string | null {
@@ -99,18 +112,14 @@ function getStoredToken(): string | null {
   }
 }
 
-// Cliente Axios único para toda la app
 export const http = axios.create({ baseURL: API_BASE });
 
-// Interceptor: mete el token automáticamente en cada petición si hay sesión
 http.interceptors.request.use((config) => {
   const token = getStoredToken();
   if (token) config.headers.Authorization = `Bearer ${token}`;
   return config;
 });
 
-// Convierte un error de Axios en un ApiError legible.
-// Soporta detail string y detail array (validación 422 de FastAPI/Pydantic).
 export function fromAxiosError(err: unknown): ApiError {
   if (axios.isAxiosError(err)) {
     const ax = err as AxiosError<{ detail?: unknown }>;
@@ -121,7 +130,6 @@ export function fromAxiosError(err: unknown): ApiError {
     }
 
     if (Array.isArray(raw)) {
-      // Traducimos cada mensaje por separado y luego los unimos
       const messages = raw
         .map((item) => {
           if (typeof item === "string") return translate(item);
