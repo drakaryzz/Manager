@@ -1,24 +1,11 @@
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import {
-  Eye,
-  EyeOff,
-  KeyRound,
-  Loader2,
-  Lock,
-  User,
-  Wrench,
-} from "lucide-react";
+import { Eye, EyeOff, Loader2, Lock, User, Wrench } from "lucide-react";
 import type { LoginCredentials } from "./authTypes.ts";
-import { DEMO_ADMIN_CREDENTIALS } from "./authService.ts";
 
 interface LoginFormProps {
-  onLogin: (credentials: LoginCredentials) => void;
+  onLogin: (credentials: LoginCredentials) => Promise<unknown>;
 }
-
-// Latencia simulada mientras no hay backend.
-// Cuando exista la API: convertir `onLogin` a async y borrar este bloque.
-const SIMULATED_LOGIN_DELAY_MS = 900;
 
 // Formulario de inicio de sesión para el administrador del taller
 export function LoginForm({ onLogin }: LoginFormProps) {
@@ -27,7 +14,6 @@ export function LoginForm({ onLogin }: LoginFormProps) {
   const {
     register,
     handleSubmit,
-    setValue,
     setError,
     clearErrors,
     formState: { errors, isSubmitting },
@@ -37,24 +23,14 @@ export function LoginForm({ onLogin }: LoginFormProps) {
 
   const onValid = async (data: LoginCredentials) => {
     clearErrors("root");
-
     try {
-      // Simula la ida y vuelta al backend
-      await new Promise((resolve) =>
-        window.setTimeout(resolve, SIMULATED_LOGIN_DELAY_MS),
-      );
-      onLogin(data);
+      // onLogin hace POST /auth/login y lanza Error si el backend rechaza
+      await onLogin(data);
     } catch (error) {
       const message =
         error instanceof Error ? error.message : "No se pudo iniciar sesión.";
       setError("root", { message });
     }
-  };
-
-  const handleFillDemoCredentials = () => {
-    clearErrors();
-    setValue("username", DEMO_ADMIN_CREDENTIALS.username);
-    setValue("password", DEMO_ADMIN_CREDENTIALS.password);
   };
 
   return (
@@ -168,17 +144,7 @@ export function LoginForm({ onLogin }: LoginFormProps) {
       </div>
 
       {/* Acciones del formulario */}
-      <div className="flex items-center justify-between gap-3 pt-1">
-        <button
-          type="button"
-          onClick={handleFillDemoCredentials}
-          disabled={isSubmitting}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 dark:border-teal-800 dark:text-slate-300 dark:hover:bg-teal-900"
-        >
-          <KeyRound className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />
-          <span>Rellenar demo</span>
-        </button>
-
+      <div className="flex items-center justify-end gap-3 pt-1">
         <button
           type="submit"
           disabled={isSubmitting}
