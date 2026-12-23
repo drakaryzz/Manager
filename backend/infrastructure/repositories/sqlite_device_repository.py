@@ -68,11 +68,21 @@ class SqliteDeviceRepository:
         return [self._to_domain(row) for row in rows]
 
     def update(self, device):
-        # For now only the repair flow changes: status and delivery date
+        # Every field can change except the ID
         cursor = self._conn.execute(
-            "UPDATE devices SET status = ?, delivery_date = ? WHERE id = ?",
+            "UPDATE devices SET device_type = ?, hours_per_day = ?, "
+            "initial_cost_cents = ?, classification = ?, consumption_kw_h = ?, "
+            "technician_id = ?, status = ?, intake_date = ?, delivery_date = ? "
+            "WHERE id = ?",
             (
+                device.type,
+                json.dumps(list(device.hours_per_day)),
+                round(device.initial_cost_price * 100),
+                getattr(device, "classification", None),
+                getattr(device, "consumption_kw_h", None),
+                device.technician_id,
                 device.status,
+                device.intake_date.isoformat(),
                 device.delivery_date.isoformat() if device.delivery_date else None,
                 device.id,
             ),

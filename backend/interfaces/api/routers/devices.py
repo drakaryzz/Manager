@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from domain.devices.device import Device
 from domain.devices.factory import create_device as build_device
 from interfaces.api.dependencies import get_device_repository
-from interfaces.api.schemas.devices import DeviceCreate, DeviceOut, StatusUpdate
+from interfaces.api.schemas.devices import DeviceCreate, DeviceOut, DeviceUpdate, StatusUpdate
 
 router = APIRouter()
 
@@ -57,6 +57,30 @@ def get_device(device_id: str, repo=Depends(get_device_repository)):
     if device is None:
         raise HTTPException(status_code=404, detail="Device not found")
     return _to_out(device)
+
+
+@router.patch("/{device_id}", response_model=DeviceOut)
+def update_device(device_id: str, payload: DeviceUpdate,
+                  repo=Depends(get_device_repository)):
+    device = repo.get(device_id.strip().upper())
+    if device is None:
+        raise HTTPException(status_code=404, detail="Device not found")
+    # Current data + corrections. Fields that were not sent (or are null) stay the same
+    data = {
+        "device_type": device.type,
+        "hours_per_day": list(device.hours_per_day),
+        "initial_cost_price": device.initial_cost_price,
+        "classification": getattr(device, "classification", None),
+        "consumption_kw_h": getattr(device, "consumption_kw_h", None),
+        "technician_id": device.technician_id,
+        "intake_date": device.intake_date,
+        **payload.model_dump(exclude_none=True),
+    }
+    # Rebuilt with the factory, so every domain rule is checked before saving
+    updated = build_device(id=device.id, status=device.status,
+                           delivery_date=device.delivery_date, **data)
+    repo.update(updated)
+    return _to_out(updated)
 
 
 @router.patch("/{device_id}/status", response_model=DeviceOut)
