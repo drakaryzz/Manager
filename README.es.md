@@ -40,6 +40,8 @@ Manager/
 
 Desde la raíz del repositorio:
 
+**Linux / macOS**
+
 ```bash
 python -m venv .venv
 source .venv/bin/activate
@@ -49,10 +51,31 @@ cd backend
 uvicorn interfaces.api.main:app --reload
 ```
 
+**Windows (PowerShell)**
+
+```powershell
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+
+cd backend
+python -m uvicorn interfaces.api.main:app --reload
+```
+
+> Si PowerShell no deja activar el entorno o ejecutar `npm` porque los scripts están deshabilitados, ejecuta esto en esa terminal y vuelve a intentarlo:
+>
+> ```powershell
+> Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned
+> ```
+>
+> Si usas CMD en lugar de PowerShell, activa el entorno con `.venv\Scripts\activate.bat`.
+
 - API: <http://127.0.0.1:8000>
 - Documentación interactiva (Swagger): <http://127.0.0.1:8000/docs>
 
 #### Frontend
+
+En una segunda terminal, desde la raíz del repositorio (los comandos son iguales en Linux, macOS y Windows):
 
 ```bash
 cd frontend
@@ -76,6 +99,7 @@ pytest -v
 |---|---|---|
 | `POST` | `/devices` | Crea un equipo mecánico o eléctrico |
 | `GET` | `/devices/{id}` | Consulta un equipo por su ID |
+| `PATCH` | `/devices/{id}` | Corrige los datos de un equipo (no el ID ni el estado) |
 
 Ejemplo de creación de un equipo mecánico:
 
