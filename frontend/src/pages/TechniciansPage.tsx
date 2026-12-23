@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { RotateCcw, Search, UserPlus, X } from "lucide-react";
+import { Search, UserPlus, X } from "lucide-react";
 import {
   TechnicianTable,
   type TechnicianSortColumn,
@@ -10,15 +10,14 @@ import { SpecialtyFilter } from "@/features/technicians/SpecialtyFilter";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useEquipment } from "@/features/equipment/useEquipment";
 import { applySort, useTableSort, type SortState } from "@/lib/tableSort";
+import { getSpecialtyLabel } from "@/features/technicians/techniciansService";
 
-// Acción que está esperando confirmación del usuario
-type PendingAction = { type: "delete"; id: string } | { type: "reset" } | null;
+type PendingAction = { type: "delete"; id: string } | null;
 
 interface TechniciansPageProps {
   initialSort?: SortState<TechnicianSortColumn> | null;
 }
 
-// Normaliza texto para búsquedas: minúsculas y sin acentos
 function normalizeText(value: string): string {
   return value
     .toLowerCase()
@@ -29,15 +28,16 @@ function normalizeText(value: string): string {
 export function TechniciansPage({ initialSort }: TechniciansPageProps) {
   const {
     technicians,
+    loading,
+    error,
+    refetch,
     createTechnician,
     toggleTechnicianActive,
     deleteTechnician,
-    resetTechnicians,
   } = useTechnicians();
 
   const { equipment } = useEquipment();
 
-  // Cantidad de equipos asignados a cada técnico
   const assignedCounts = useMemo(() => {
     const counts: Record<string, number> = {};
     for (const item of equipment) {
@@ -60,12 +60,11 @@ export function TechniciansPage({ initialSort }: TechniciansPageProps) {
   const specialties = useMemo(
     () =>
       Array.from(new Set(technicians.map((t) => t.specialty))).sort((a, b) =>
-        a.localeCompare(b),
+        getSpecialtyLabel(a).localeCompare(getSpecialtyLabel(b)),
       ),
     [technicians],
   );
 
-  // Si la especialidad filtrada ya no existe (p. ej. se eliminó su último técnico), limpia el filtro
   useEffect(() => {
     if (specialtyFilter && !specialties.includes(specialtyFilter)) {
       setSpecialtyFilter("");
@@ -100,16 +99,13 @@ export function TechniciansPage({ initialSort }: TechniciansPageProps) {
     resetSort();
   };
 
-  // Estas funciones solo registran qué acción espera confirmación
-  const handleReset = () => setPendingAction({ type: "reset" });
   const handleDelete = (id: string) => {
     if ((assignedCounts[id] ?? 0) > 0) return;
     setPendingAction({ type: "delete", id });
   };
-  // Ejecuta la acción pendiente cuando el usuario confirma
+
   const handleConfirm = () => {
     if (pendingAction?.type === "delete") deleteTechnician(pendingAction.id);
-    if (pendingAction?.type === "reset") resetTechnicians();
     setPendingAction(null);
   };
 
@@ -127,20 +123,11 @@ export function TechniciansPage({ initialSort }: TechniciansPageProps) {
               Técnicos
             </h1>
             <p className="text-sm text-slate-500 dark:text-slate-400">
-              Técnicos registrados y controles de prueba locales
+              Técnicos registrados en el taller
             </p>
           </div>
 
           <div className="flex items-center gap-2.5">
-            <button
-              type="button"
-              onClick={handleReset}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 transition-colors duration-200 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-300 cursor-pointer dark:border-teal-800 dark:bg-teal-900/60 dark:text-slate-200 dark:hover:bg-teal-900 dark:focus:ring-teal-700"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              <span>Restablecer</span>
-            </button>
-
             <button
               type="button"
               onClick={() => setIsFormOpen(true)}
@@ -151,6 +138,22 @@ export function TechniciansPage({ initialSort }: TechniciansPageProps) {
             </button>
           </div>
         </header>
+
+        {error && (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 transition-colors duration-200 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300"
+          >
+            <span>{error}</span>
+            <button
+              type="button"
+              onClick={refetch}
+              className="rounded-lg border border-red-300 bg-white px-2.5 py-1.5 text-xs font-medium text-red-700 transition-colors hover:bg-red-50 focus:outline-none focus:ring-2 focus:ring-red-300 cursor-pointer dark:border-red-800 dark:bg-red-950/60 dark:text-red-200 dark:hover:bg-red-950"
+            >
+              Reintentar
+            </button>
+          </div>
+        )}
 
         {/* Barra de filtros */}
         <div className="flex flex-wrap items-end justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm transition-colors duration-300 dark:border-teal-900 dark:bg-teal-950 dark:shadow-lg dark:shadow-teal-950/40">
@@ -181,6 +184,7 @@ export function TechniciansPage({ initialSort }: TechniciansPageProps) {
               value={specialtyFilter}
               options={specialties}
               onChange={setSpecialtyFilter}
+              getLabel={getSpecialtyLabel}
             />
 
             {hasActiveFilters && (
@@ -204,14 +208,20 @@ export function TechniciansPage({ initialSort }: TechniciansPageProps) {
           </p>
         </div>
 
-        <TechnicianTable
-          technicians={displayedTechnicians}
-          assignedCounts={assignedCounts}
-          onToggleActive={toggleTechnicianActive}
-          onDelete={handleDelete}
-          sort={sort}
-          onSort={cycle}
-        />
+        {loading ? (
+          <div className="rounded-2xl border border-slate-200 bg-white px-4 py-10 text-center text-sm text-slate-500 shadow-sm transition-colors duration-300 dark:border-teal-900 dark:bg-teal-950 dark:text-slate-400">
+            Cargando técnicos…
+          </div>
+        ) : (
+          <TechnicianTable
+            technicians={displayedTechnicians}
+            assignedCounts={assignedCounts}
+            onToggleActive={toggleTechnicianActive}
+            onDelete={handleDelete}
+            sort={sort}
+            onSort={cycle}
+          />
+        )}
       </div>
 
       <TechnicianForm
@@ -223,19 +233,9 @@ export function TechniciansPage({ initialSort }: TechniciansPageProps) {
       <ConfirmDialog
         isOpen={pendingAction !== null}
         variant="danger"
-        title={
-          pendingAction?.type === "reset"
-            ? "Restablecer técnicos"
-            : "Eliminar técnico"
-        }
-        message={
-          pendingAction?.type === "reset"
-            ? "Se restablecerán los técnicos iniciales y los cambios actuales se perderán."
-            : `¿Eliminar a ${technicianToDelete?.name ?? ""} ${technicianToDelete?.lastName ?? ""}? Esta acción no se puede deshacer.`
-        }
-        confirmLabel={
-          pendingAction?.type === "reset" ? "Restablecer" : "Eliminar"
-        }
+        title="Eliminar técnico"
+        message={`¿Eliminar a ${technicianToDelete?.name ?? ""} ${technicianToDelete?.lastName ?? ""}? Esta acción no se puede deshacer.`}
+        confirmLabel="Eliminar"
         onConfirm={handleConfirm}
         onCancel={() => setPendingAction(null)}
       />

@@ -1,0 +1,159 @@
+import axios, { AxiosError } from "axios";
+
+export const SESSION_STORAGE_KEY = "workshop_manager_admin_session_v1";
+
+const API_BASE = "/api";
+
+// Traducciones exactas de mensajes conocidos del backend
+const KNOWN_MESSAGES: Record<string, string> = {
+  // Auth
+  "Incorrect username or password.": "Usuario o contraseña incorrectos.",
+  "Too many failed attempts. Please try again later.":
+    "Demasiados intentos fallidos. Inténtalo de nuevo más tarde.",
+  "Not authenticated": "No autenticado.",
+  "Invalid or expired token.": "La sesión expiró. Vuelve a iniciar sesión.",
+
+  // Técnicos
+  "Technician not found.": "Técnico no encontrado.",
+  "Technician not found": "Técnico no encontrado.",
+  "A technician with this ID already exists.":
+    "Ya existe un técnico con ese ID.",
+  "Technician with this ID already exists.": "Ya existe un técnico con ese ID.",
+  "Invalid specialty.": "Especialidad inválida.",
+
+  // Equipos / devices
+  "Device not found.": "Equipo no encontrado.",
+  "Device not found": "Equipo no encontrado.",
+  "A device with this ID already exists.": "Ya existe un equipo con ese ID.",
+  "Device with this ID already exists.": "Ya existe un equipo con ese ID.",
+  "The ID must be 8 characters long: 3 letters followed by 5 digits (e.g., ABC12345).":
+    "El ID debe tener 8 caracteres: 3 letras seguidas de 5 dígitos (ej. ABC12345).",
+  "Invalid device type.": "Tipo de equipo inválido.",
+  "Invalid status.": "Estado inválido.",
+  "Invalid technician.": "Técnico inválido.",
+  "Technician is not active.": "El técnico seleccionado no está activo.",
+  "Technician is inactive.": "El técnico seleccionado no está activo.",
+  "Cannot delete technician with assigned devices.":
+    "No se puede eliminar un técnico con equipos asignados.",
+  "Technician has assigned devices.": "El técnico tiene equipos asignados.",
+};
+
+// Traducciones por patrón (errores de validación de FastAPI/Pydantic y similares)
+const PATTERN_MESSAGES: Array<[RegExp, string]> = [
+  [/^Field required$/i, "Este campo es obligatorio."],
+  [/^Input should be a valid integer/i, "Debe ser un número entero válido."],
+  [/^Input should be a valid number/i, "Debe ser un número válido."],
+  [/^Input should be a valid string/i, "Debe ser texto válido."],
+  [/^Input should be a valid boolean/i, "Debe ser verdadero o falso."],
+  [
+    /^Input should be greater than or equal to (\d+)/i,
+    "El valor es demasiado pequeño.",
+  ],
+  [
+    /^Input should be less than or equal to (\d+)/i,
+    "El valor es demasiado grande.",
+  ],
+  [/^String should have at least (\d+)/i, "El texto es demasiado corto."],
+  [/^String should have at most (\d+)/i, "El texto es demasiado largo."],
+  [/^String should match pattern/i, "El formato del valor no es válido."],
+  [/^Value error, /i, ""], // quita el prefijo "Value error, "
+];
+
+export class ApiError extends Error {
+  readonly status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+
+export function translate(detail: string): string {
+  const trimmed = detail.trim();
+
+  if (KNOWN_MESSAGES[trimmed]) return KNOWN_MESSAGES[trimmed];
+
+  const lower = trimmed.toLowerCase();
+  for (const [key, value] of Object.entries(KNOWN_MESSAGES)) {
+    if (key.toLowerCase() === lower) return value;
+  }
+
+  for (const [pattern, replacement] of PATTERN_MESSAGES) {
+    if (pattern.test(trimmed)) {
+      return trimmed.replace(pattern, replacement).trim();
+    }
+  }
+
+  return trimmed;
+}
+
+function getStoredToken(): string | null {
+  try {
+    const raw = window.sessionStorage.getItem(SESSION_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { accessToken?: unknown };
+    return typeof parsed?.accessToken === "string" ? parsed.accessToken : null;
+  } catch {
+    return null;
+  }
+}
+
+// Cliente Axios único para toda la app
+export const http = axios.create({ baseURL: API_BASE });
+
+// Interceptor: mete el token automáticamente en cada petición si hay sesión
+http.interceptors.request.use((config) => {
+  const token = getStoredToken();
+  if (token) config.headers.Authorization = `Bearer ${token}`;
+  return config;
+});
+
+// Convierte un error de Axios en un ApiError legible.
+// Soporta detail string y detail array (validación 422 de FastAPI/Pydantic).
+export function fromAxiosError(err: unknown): ApiError {
+  if (axios.isAxiosError(err)) {
+    const ax = err as AxiosError<{ detail?: unknown }>;
+    const raw = ax.response?.data?.detail;
+
+    if (typeof raw === "string") {
+      return new ApiError(ax.response?.status ?? 0, translate(raw));
+    }
+
+    if (Array.isArray(raw)) {
+      // Traducimos cada mensaje por separado y luego los unimos
+      const messages = raw
+        .map((item) => {
+          if (typeof item === "string") return translate(item);
+          if (
+            item &&
+            typeof item === "object" &&
+            "msg" in item &&
+            typeof (item as { msg: unknown }).msg === "string"
+          ) {
+            return translate((item as { msg: string }).msg);
+          }
+          return JSON.stringify(item);
+        })
+        .filter(Boolean);
+
+      if (messages.length > 0) {
+        return new ApiError(ax.response?.status ?? 0, messages.join(". "));
+      }
+    }
+
+    if (raw) {
+      return new ApiError(ax.response?.status ?? 0, JSON.stringify(raw));
+    }
+
+    const fallback = ax.response
+      ? ax.message
+      : "No se pudo conectar con el servidor. Verifica tu conexión.";
+    return new ApiError(ax.response?.status ?? 0, fallback);
+  }
+
+  return new ApiError(
+    0,
+    err instanceof Error ? err.message : "Error desconocido",
+  );
+}

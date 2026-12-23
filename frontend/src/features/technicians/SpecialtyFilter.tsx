@@ -5,15 +5,19 @@ interface SpecialtyFilterProps {
   value: string;
   options: string[];
   onChange: (value: string) => void;
+  getLabel?: (value: string) => string;
 }
 
 export function SpecialtyFilter({
   value,
   options,
   onChange,
+  getLabel,
 }: SpecialtyFilterProps) {
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+
+  const format = getLabel ?? ((v: string) => v);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -37,7 +41,7 @@ export function SpecialtyFilter({
 
   const allOptions = ["", ...options];
   const isFiltered = value !== "";
-  const displayValue = isFiltered ? value : "Todas las especialidades";
+  const displayValue = isFiltered ? format(value) : "Todas las especialidades";
 
   return (
     <div ref={containerRef} className="relative flex flex-col gap-1.5">
@@ -84,7 +88,7 @@ export function SpecialtyFilter({
         role="listbox"
         aria-hidden={!isOpen}
         className={[
-          "absolute left-0 top-full z-20 mt-1.5 w-full  overflow-hidden",
+          "absolute left-0 top-full z-20 mt-1.5 w-full overflow-hidden",
           "rounded-xl border border-slate-200 bg-white py-1",
           "shadow-lg ring-1 ring-black/5",
           "dark:border-teal-800 dark:bg-teal-950 dark:ring-white/5",
@@ -118,7 +122,7 @@ export function SpecialtyFilter({
                   : "text-slate-700 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-teal-900/60",
               ].join(" ")}
             >
-              <span>{opt || "Todas las especialidades"}</span>
+              <span>{opt ? format(opt) : "Todas las especialidades"}</span>
               <Check
                 className={`h-3.5 w-3.5 text-amber-600 dark:text-amber-400 transition-opacity duration-150 ${
                   isSelected ? "opacity-100" : "opacity-0"

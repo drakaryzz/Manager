@@ -1,5 +1,4 @@
-import axios, { AxiosError } from "axios";
-import { getAccessToken } from "@/features/auth/authService";
+import { http, fromAxiosError } from "@/lib/apiClient";
 import {
   DAYS_OF_WEEK,
   type DailyHours,
@@ -7,8 +6,6 @@ import {
   type EquipmentStatus,
   type MechanicalClassification,
 } from "@/types/equipment";
-
-const API_BASE = "/api";
 
 // --- DTOs del backend ---
 
@@ -38,25 +35,21 @@ export interface CreateDevicePayload {
   consumption_kw_h?: number;
 }
 
-// --- Cliente Axios (mismo patrón que authService) ---
+// PATCH /devices/{device_id} -> datos generales (sin id, status ni delivery_date)
+export interface UpdateDevicePayload {
+  device_type: "mechanical" | "electrical";
+  hours_per_day: number[];
+  initial_cost_price: number;
+  technician_id: string;
+  intake_date: string;
+  classification?: MechanicalClassification;
+  consumption_kw_h?: number;
+}
 
-const http = axios.create({ baseURL: API_BASE });
-
-http.interceptors.request.use((config) => {
-  const token = getAccessToken();
-  if (token) config.headers.Authorization = `Bearer ${token}`;
-  return config;
-});
-
-function extractErrorMessage(err: unknown): string {
-  if (axios.isAxiosError(err)) {
-    const ax = err as AxiosError<{ detail?: unknown }>;
-    const detail = ax.response?.data?.detail;
-    if (typeof detail === "string") return detail;
-    if (detail) return JSON.stringify(detail);
-    return ax.message;
-  }
-  return err instanceof Error ? err.message : "Error desconocido";
+// PATCH /devices/{device_id}/status
+export interface PatchDeviceStatusPayload {
+  status: EquipmentStatus;
+  delivery_date?: string;
 }
 
 // --- Mappers ---
@@ -119,7 +112,7 @@ export function fromApi(dto: DeviceDto): Equipment {
   };
 }
 
-// Dominio frontend -> payload del backend
+// Dominio frontend -> payload de POST /devices
 export function toApi(equipment: Equipment): CreateDevicePayload {
   const base: CreateDevicePayload = {
     device_type: equipment.type,
@@ -142,6 +135,24 @@ export function toApi(equipment: Equipment): CreateDevicePayload {
   return base;
 }
 
+// Dominio frontend -> payload de PATCH /devices/{device_id}
+export function toUpdateApi(equipment: Equipment): UpdateDevicePayload {
+  const base: UpdateDevicePayload = {
+    device_type: equipment.type,
+    hours_per_day: dailyHoursToArray(equipment.dailyHours),
+    initial_cost_price: equipment.initialCost,
+    technician_id: equipment.technicianId,
+    intake_date: equipment.intakeDate,
+  };
+
+  if (equipment.type === "mechanical") {
+    base.classification = equipment.classification;
+  } else {
+    base.consumption_kw_h = equipment.hourlyPowerConsumption;
+  }
+  return base;
+}
+
 // --- Llamadas ---
 
 export async function listDevices(): Promise<Equipment[]> {
@@ -149,7 +160,18 @@ export async function listDevices(): Promise<Equipment[]> {
     const { data } = await http.get<DeviceDto[]>("/devices");
     return data.map(fromApi);
   } catch (err) {
-    throw new Error(extractErrorMessage(err));
+    throw fromAxiosError(err);
+  }
+}
+
+export async function getDevice(id: string): Promise<Equipment> {
+  try {
+    const { data } = await http.get<DeviceDto>(
+      `/devices/${encodeURIComponent(id)}`,
+    );
+    return fromApi(data);
+  } catch (err) {
+    throw fromAxiosError(err);
   }
 }
 
@@ -158,19 +180,34 @@ export async function createDevice(equipment: Equipment): Promise<Equipment> {
     const { data } = await http.post<DeviceDto>("/devices", toApi(equipment));
     return fromApi(data);
   } catch (err) {
-    throw new Error(extractErrorMessage(err));
+    throw fromAxiosError(err);
   }
 }
 
+// PATCH /devices/{device_id} -> solo datos generales
+export async function updateDevice(
+  id: string,
+  equipment: Equipment,
+): Promise<Equipment> {
+  try {
+    const { data } = await http.patch<DeviceDto>(
+      `/devices/${encodeURIComponent(id)}`,
+      toUpdateApi(equipment),
+    );
+    return fromApi(data);
+  } catch (err) {
+    throw fromAxiosError(err);
+  }
+}
+
+// PATCH /devices/{device_id}/status -> estado y fecha de entrega
 export async function patchDeviceStatus(
   id: string,
   status: EquipmentStatus,
   deliveryDate?: string,
 ): Promise<Equipment> {
   try {
-    const body: { status: EquipmentStatus; delivery_date?: string } = {
-      status,
-    };
+    const body: PatchDeviceStatusPayload = { status };
     if (status === "delivered" && deliveryDate) {
       body.delivery_date = deliveryDate;
     }
@@ -180,6 +217,6 @@ export async function patchDeviceStatus(
     );
     return fromApi(data);
   } catch (err) {
-    throw new Error(extractErrorMessage(err));
+    throw fromAxiosError(err);
   }
 }
