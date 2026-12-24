@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Plus } from "lucide-react";
 import { EquipmentFilters } from "@/features/equipment/EquipmentFilters";
 import { EquipmentForm } from "@/features/equipment/EquipmentForm";
@@ -50,7 +50,6 @@ export function EquipmentPage({ hourlyRate }: EquipmentPageProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
-  const [technicianFilter, setTechnicianFilter] = useState("");
 
   const { sort, cycle } = useTableSort<EquipmentSortColumn>();
 
@@ -61,15 +60,6 @@ export function EquipmentPage({ hourlyRate }: EquipmentPageProps) {
     }
     return map;
   }, [technicians]);
-
-  useEffect(() => {
-    if (
-      technicianFilter &&
-      !technicians.some((t) => t.id === technicianFilter)
-    ) {
-      setTechnicianFilter("");
-    }
-  }, [technicians, technicianFilter]);
 
   const priceMap = useMemo(() => {
     const map = new Map<string, { totalHours: number; finalPrice: number }>();
@@ -89,8 +79,6 @@ export function EquipmentPage({ hourlyRate }: EquipmentPageProps) {
     const filtered = equipment.filter((item) => {
       const matchesType = !typeFilter || item.type === typeFilter;
       const matchesStatus = !statusFilter || item.status === statusFilter;
-      const matchesTechnician =
-        !technicianFilter || item.technicianId === technicianFilter;
 
       const technicianName = technicianNameById[item.technicianId] ?? "";
       const typeLabel = item.type === "mechanical" ? "Mecánico" : "Eléctrico";
@@ -101,7 +89,7 @@ export function EquipmentPage({ hourlyRate }: EquipmentPageProps) {
           `${item.id} ${technicianName} ${typeLabel} ${statusLabel}`,
         ).includes(query);
 
-      return matchesType && matchesStatus && matchesTechnician && matchesQuery;
+      return matchesType && matchesStatus && matchesQuery;
     });
 
     return applySort(filtered, sort, {
@@ -119,7 +107,6 @@ export function EquipmentPage({ hourlyRate }: EquipmentPageProps) {
     equipment,
     typeFilter,
     statusFilter,
-    technicianFilter,
     searchQuery,
     sort,
     priceMap,
@@ -127,16 +114,12 @@ export function EquipmentPage({ hourlyRate }: EquipmentPageProps) {
   ]);
 
   const hasActiveFilters =
-    searchQuery !== "" ||
-    typeFilter !== "" ||
-    statusFilter !== "" ||
-    technicianFilter !== "";
+    searchQuery !== "" || typeFilter !== "" || statusFilter !== "";
 
   const clearFilters = () => {
     setSearchQuery("");
     setTypeFilter("");
     setStatusFilter("");
-    setTechnicianFilter("");
   };
 
   const equipmentToEdit = editingId
@@ -218,14 +201,11 @@ export function EquipmentPage({ hourlyRate }: EquipmentPageProps) {
         <EquipmentFilters
           typeFilter={typeFilter}
           statusFilter={statusFilter}
-          technicianFilter={technicianFilter}
           searchQuery={searchQuery}
-          technicians={technicians}
           shownCount={displayedEquipment.length}
           totalCount={equipment.length}
           onTypeChange={setTypeFilter}
           onStatusChange={setStatusFilter}
-          onTechnicianChange={setTechnicianFilter}
           onSearchChange={setSearchQuery}
           onClear={clearFilters}
         />

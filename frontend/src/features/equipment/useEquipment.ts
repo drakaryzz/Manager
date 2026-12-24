@@ -81,7 +81,7 @@ export function useEquipment() {
     listDevices()
       .then((list) => {
         if (cancelled) return;
-        setEquipment(applyOverrides(list, loadOverrides()));
+        setEquipment(list); // sin applyOverrides
       })
       .catch((err) => {
         if (cancelled) return;
