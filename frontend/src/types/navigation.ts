@@ -3,4 +3,5 @@ export type SectionId =
   | "equipment"
   | "technicians"
   | "reports"
-  | "settings";
+  | "settings"
+  | "users";

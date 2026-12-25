@@ -8,13 +8,13 @@ import { DashboardPage } from "@/pages/DashboardPage";
 import { TechniciansPage } from "@/pages/TechniciansPage";
 import { EquipmentPage } from "@/pages/EquipmentPage";
 import { SettingsPage } from "@/pages/SettingsPage";
+import { ReportsPage } from "@/pages/ReportsPage";
+import { UsersPage } from "@/pages/UsersPage";
 import type { TechnicianSortColumn } from "@/features/technicians/TechnicianTable";
 import type { SortState } from "@/lib/tableSort";
 import type { SectionId } from "@/types/navigation";
 import type { Workshop } from "@/types/workshop";
-import { ReportsPage } from "@/pages/ReportsPage";
 
-// Elige qué page mostrar según la sección activa
 function renderSection(
   sectionId: SectionId,
   workshop: Workshop,
@@ -38,26 +38,24 @@ function renderSection(
       return <SettingsPage workshop={workshop} onSave={onSaveWorkshop} />;
     case "reports":
       return <ReportsPage />;
+    case "users":
+      return <UsersPage />;
   }
 }
 
-// Componente raíz: muestra el login hasta que se inicie sesión
 export function App() {
   const { isAuthenticated, user, login, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const { workshop, updateWorkshop } = useWorkshop();
   const [activeSection, setActiveSection] = useState<SectionId>("summary");
-  // Orden con el que se abre Técnicos (solo cuando se llega desde el dashboard)
   const [technicianInitialSort, setTechnicianInitialSort] =
     useState<SortState<TechnicianSortColumn> | null>(null);
 
-  // Navegación normal (menú): Técnicos se abre sin orden
   const handleNavigate = (section: SectionId) => {
     setTechnicianInitialSort(null);
     setActiveSection(section);
   };
 
-  // Botón del dashboard: Técnicos se abre con más horas primero
   const handleViewTechnicians = () => {
     setTechnicianInitialSort({ column: "hours", direction: "desc" });
     setActiveSection("technicians");

@@ -28,6 +28,7 @@ const NAV_ITEMS: NavItem[] = [
   { id: "technicians", label: "Técnicos", icon: Users },
   { id: "reports", label: "Reportes", icon: FileText },
   { id: "settings", label: "Configuración", icon: Settings },
+  { id: "users", label: "Usuarios", icon: Users },
 ];
 
 // Textos que solo se ven con la barra expandida
