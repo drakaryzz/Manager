@@ -49,10 +49,10 @@ def _validate_hours(values) -> tuple:
     return tuple(values)  # tuple = immutable (replaces Java's .clone())
 
 
-def _validate_technician_id(value) -> int:
-    if not isinstance(value, int) or isinstance(value, bool) or value < 1:
+def _validate_technician_id(value) -> str:
+    if not isinstance(value, str) or not value.strip():
         raise ValidationError("The technician id is required.")
-    return value
+    return value.strip()
 
 
 def _validate_status(value) -> str:
@@ -103,7 +103,7 @@ class Device(ABC):
         return self._initial_cost_price
 
     @property
-    def technician_id(self) -> int:
+    def technician_id(self) -> str:
         return self._technician_id
 
     @property

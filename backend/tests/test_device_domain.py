@@ -10,7 +10,7 @@ from domain.errors import ValidationError
 def make_device(**overrides):
     data: dict[str, Any] = dict(device_type="mechanical", id="ABC12345", hours_per_day=[8, 6, 7],
                 initial_cost_price=500, classification="A",
-                technician_id=1, intake_date=date(2026, 12, 1))
+                technician_id="T001", intake_date=date(2026, 12, 1))
     data.update(overrides)
     return create_device(**data)
 

@@ -1,10 +1,10 @@
 from datetime import date
 from typing import Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict
 
 Status = Literal["under_review", "in_repair", "ready_for_pickup", "delivered"]
- 
+
 
 class DeviceCreate(BaseModel):
     device_type: Literal["mechanical", "electrical"]
@@ -13,7 +13,7 @@ class DeviceCreate(BaseModel):
     initial_cost_price: float
     classification: Optional[str] = None      # mechanical only
     consumption_kw_h: Optional[float] = None  # electrical only
-    technician_id: int = Field(..., gt=0)
+    technician_id: str
     status: Status = "under_review"
     intake_date: Optional[date] = None        # if not sent, it is today
     delivery_date: Optional[date] = None
@@ -29,7 +29,7 @@ class DeviceUpdate(BaseModel):
     initial_cost_price: Optional[float] = None
     classification: Optional[str] = None      # mechanical only
     consumption_kw_h: Optional[float] = None  # electrical only
-    technician_id: Optional[int] = Field(None, gt=0)
+    technician_id: Optional[str] = None
     intake_date: Optional[date] = None
 
 
@@ -45,7 +45,7 @@ class DeviceOut(BaseModel):
     initial_cost_price: float
     details: str
     final_price: float
-    technician_id: int
+    technician_id: str
     status: str
     intake_date: date
     delivery_date: Optional[date]

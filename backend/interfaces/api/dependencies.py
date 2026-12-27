@@ -7,7 +7,6 @@ from domain.users.user import User
 from infrastructure.config import get_seed_passwords
 from infrastructure.database import connect
 from infrastructure.repositories.sqlite_device_repository import SqliteDeviceRepository
-from infrastructure.repositories.sqlite_session_repository import SqliteSessionRepository
 from infrastructure.repositories.sqlite_technician_repository import SqliteTechnicianRepository
 from infrastructure.repositories.sqlite_user_repository import SqliteUserRepository
 from infrastructure.security.tokens import decode_access_token
@@ -45,10 +44,6 @@ def get_user_repository(conn=Depends(get_connection)) -> SqliteUserRepository:
     return repo
 
 
-def get_session_repository(conn=Depends(get_connection)) -> SqliteSessionRepository:
-    return SqliteSessionRepository(conn)
-
-
 def get_login_throttle() -> LoginThrottle:
     return _login_throttle
 
@@ -58,22 +53,12 @@ def get_user_manager(repo=Depends(get_user_repository),
     return UserManager(repo, throttle)
 
 
-def get_session_id(credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
-                   sessions=Depends(get_session_repository)) -> tuple[str, str]:
-    """(usuario, sesión) de un token válido cuya sesión sigue abierta."""
+def get_current_user(credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
+                     repo=Depends(get_user_repository)) -> User:
     if credentials is None:
         raise HTTPException(status_code=401, detail="Not authenticated",
                             headers={"WWW-Authenticate": "Bearer"})
-    username, session_id = decode_access_token(credentials.credentials)  # 401 si es inválido
-    if not sessions.exists(session_id):
-        raise HTTPException(status_code=401, detail="Invalid or expired token.",
-                            headers={"WWW-Authenticate": "Bearer"})
-    return username, session_id
-
-
-def get_current_user(session=Depends(get_session_id),
-                     repo=Depends(get_user_repository)) -> User:
-    username, _ = session
+    username = decode_access_token(credentials.credentials)  # 401 si es inválido o expiró
     # El usuario se lee de la base de datos cada vez: cuenta su rol actual
     user = repo.get(username)
     if user is None:

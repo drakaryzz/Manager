@@ -4,21 +4,6 @@ from datetime import date
 
 from domain.devices.factory import create_device
 
-# classification and consumption can be empty (NULL):
-# a mechanical device uses one and an electrical device uses the other
-DEVICES_SCHEMA = (
-    "CREATE TABLE IF NOT EXISTS {table} ("
-    "id TEXT PRIMARY KEY, "
-    "device_type TEXT NOT NULL, "
-    "hours_per_day TEXT NOT NULL, "
-    "initial_cost_cents INTEGER NOT NULL, "
-    "classification TEXT, "
-    "consumption_kw_h REAL, "
-    "technician_id INTEGER NOT NULL REFERENCES technicians(id) ON DELETE RESTRICT, "
-    "status TEXT NOT NULL, "
-    "intake_date TEXT NOT NULL, "
-    "delivery_date TEXT)"
-)
 
 class SqliteDeviceRepository:
     def __init__(self, conn):
@@ -28,7 +13,21 @@ class SqliteDeviceRepository:
         self._create_table()
 
     def _create_table(self):
-        self._conn.execute(DEVICES_SCHEMA.format(table="devices"))
+        # classification and consumption can be empty (NULL):
+        # a mechanical device uses one and an electrical device uses the other
+        self._conn.execute(
+            "CREATE TABLE IF NOT EXISTS devices ("
+            "id TEXT PRIMARY KEY, "
+            "device_type TEXT NOT NULL, "
+            "hours_per_day TEXT NOT NULL, "
+            "initial_cost_cents INTEGER NOT NULL, "
+            "classification TEXT, "
+            "consumption_kw_h REAL, "
+            "technician_id TEXT NOT NULL, "
+            "status TEXT NOT NULL, "
+            "intake_date TEXT NOT NULL, "
+            "delivery_date TEXT)"
+        )
         self._conn.commit()
 
     def add(self, device):
@@ -91,23 +90,6 @@ class SqliteDeviceRepository:
         self._conn.commit()
         # True if a row was updated, False if the device did not exist
         return cursor.rowcount > 0
-
-    def delete(self, device_id):
-        self._conn.execute("DELETE FROM devices WHERE id = ?", (device_id,))
-        self._conn.commit()
-
-    def has_technician(self, technician_id):
-        row = self._conn.execute(
-            "SELECT 1 FROM devices WHERE technician_id = ? LIMIT 1", (technician_id,)
-        ).fetchone()
-        return row is not None
-
-    def has_pending(self, technician_id):
-        row = self._conn.execute(
-            "SELECT 1 FROM devices WHERE technician_id = ? AND status <> 'delivered' LIMIT 1",
-            (technician_id,),
-        ).fetchone()
-        return row is not None
 
     @staticmethod
     def _to_domain(row):
