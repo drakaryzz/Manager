@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 
 from domain.devices.device import Device
 from domain.devices.factory import create_device as build_device
-from interfaces.api.dependencies import get_device_repository
+from interfaces.api.dependencies import get_device_repository, require_admin
 from interfaces.api.schemas.devices import DeviceCreate, DeviceOut, DeviceUpdate, StatusUpdate
 
 router = APIRouter()
@@ -93,3 +93,14 @@ def change_device_status(device_id: str, payload: StatusUpdate,
     device.change_status(payload.status, payload.delivery_date)
     repo.update(device)
     return _to_out(device)
+
+
+@router.delete("/{device_id}", status_code=status.HTTP_204_NO_CONTENT,
+               dependencies=[Depends(require_admin)])
+def delete_device(device_id: str, repo=Depends(get_device_repository)):
+    device = repo.get(device_id.strip().upper())
+    if device is None:
+        raise HTTPException(status_code=404, detail="Device not found")
+    if device.status == "delivered":
+        raise HTTPException(status_code=409, detail="A delivered device cannot be deleted")
+    repo.delete(device.id)

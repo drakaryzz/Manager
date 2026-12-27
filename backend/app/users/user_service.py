@@ -80,9 +80,12 @@ class UserManager:
         return self._repo.list_all()
 
 
-def ensure_default_users(repo, admin_password: str, user_password: str) -> None:
+def ensure_default_users(repo, admin_password: str | None, user_password: str | None) -> None:
     """If there are no users yet, creates the initial admin and the common user."""
     if repo.count() > 0:
+        return
+    if not admin_password or not user_password:
+        logger.warning("No users created: set MANAGER_ADMIN_PASSWORD and MANAGER_USER_PASSWORD.")
         return
     try:
         repo.add(User.create(ADMIN_USERNAME, admin_password, ADMIN_ROLE))

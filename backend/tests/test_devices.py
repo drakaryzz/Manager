@@ -3,6 +3,12 @@ from datetime import date
 import pytest
 
 URL = "/devices"
+@pytest.fixture
+def client(client):
+    body = client.post("/auth/login",
+                       json={"username": "admin", "password": "admin-test-pass"}).json()
+    client.headers["Authorization"] = f"Bearer {body['access_token']}"
+    return client
 
 
 def mechanical(**overrides):

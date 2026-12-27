@@ -91,6 +91,16 @@ class SqliteDeviceRepository:
         # True if a row was updated, False if the device did not exist
         return cursor.rowcount > 0
 
+    def delete(self, device_id):
+        self._conn.execute("DELETE FROM devices WHERE id = ?", (device_id,))
+        self._conn.commit()
+
+    def has_technician(self, technician_id):
+        row = self._conn.execute(
+            "SELECT 1 FROM devices WHERE technician_id = ? LIMIT 1", (technician_id,)
+        ).fetchone()
+        return row is not None
+
     @staticmethod
     def _to_domain(row):
         # Rebuilt with the factory, so the domain rules still apply
