@@ -1,7 +1,5 @@
 # Manager
 
-[Read in Spanish](README.es.md)
-
 Business management application written in **Python** with **FastAPI** on the backend and **React** on the frontend.
 
 The project starts as a web app for a workshop: it registers and manages the electrical and mechanical devices that come in for repair. In the future it will grow into a management tool for small companies and institutions, similar to Odoo but simpler: accounting, records, tasks, activities, programs and work plans.
@@ -42,8 +40,6 @@ Manager/
 
 From the repository root:
 
-**Linux / macOS**
-
 ```bash
 python -m venv .venv
 source .venv/bin/activate
@@ -53,31 +49,10 @@ cd backend
 uvicorn interfaces.api.main:app --reload
 ```
 
-**Windows (PowerShell)**
-
-```powershell
-python -m venv .venv
-.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
-
-cd backend
-python -m uvicorn interfaces.api.main:app --reload
-```
-
-> If PowerShell refuses to activate the environment or run `npm` because scripts are disabled, run this in that terminal and try again:
->
-> ```powershell
-> Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned
-> ```
->
-> If you use CMD instead of PowerShell, activate the environment with `.venv\Scripts\activate.bat`.
-
 - API: <http://127.0.0.1:8000>
 - Interactive documentation (Swagger): <http://127.0.0.1:8000/docs>
 
 #### Frontend
-
-In a second terminal, from the repository root (the commands are the same on Linux, macOS and Windows):
 
 ```bash
 cd frontend
@@ -101,7 +76,6 @@ pytest -v
 |---|---|---|
 | `POST` | `/devices` | Creates a mechanical or electrical device |
 | `GET` | `/devices/{id}` | Retrieves a device by its ID |
-| `PATCH` | `/devices/{id}` | Corrects a device's data (not its ID or status) |
 
 Example of creating a mechanical device:
 
