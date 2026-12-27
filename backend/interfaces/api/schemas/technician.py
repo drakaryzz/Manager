@@ -24,6 +24,18 @@ class TechnicianCreate(CamelModel):
     active: bool = True
 
 
+class TechnicianUpdate(CamelModel):
+    """Only send the fields you want to change."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str | None = Field(None, min_length=1, max_length=100)
+    last_name: str | None = Field(None, min_length=1, max_length=100)
+    specialty: Literal["electrical", "mechanical"] | None = None
+    max_weekly_hours: int | None = Field(None, ge=1, le=168)
+    active: bool | None = None
+
+
 class TechnicianResponse(CamelModel):
     """Data the API returns about a technician."""
 

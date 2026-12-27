@@ -53,6 +53,25 @@ class SqliteTechnicianRepository:
         rows = self._conn.execute("SELECT * FROM technicians").fetchall()
         return [self._to_domain(row) for row in rows]
 
+    def update(self, technician):
+        self._conn.execute(
+            "UPDATE technicians SET name = ?, last_name = ?, specialty = ?, "
+            "max_weekly_hours = ?, active = ? WHERE id = ?",
+            (
+                technician.name,
+                technician.last_name,
+                technician.specialty,
+                technician.max_weekly_hours,
+                int(technician.active),
+                technician.id,
+            ),
+        )
+        self._conn.commit()
+
+    def delete(self, technician_id):
+        self._conn.execute("DELETE FROM technicians WHERE id = ?", (technician_id,))
+        self._conn.commit()
+
     @staticmethod
     def _to_domain(row):
         return Technician(

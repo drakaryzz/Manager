@@ -1,0 +1,6 @@
+# Normaliza todos los archivos de texto para que usen LF en el repositorio
+* text=auto eol=lf
+
+# Excepciones para archivos que necesitan CRLF en Windows
+*.bat text eol=crlf
+*.cmd text eol=crlf
