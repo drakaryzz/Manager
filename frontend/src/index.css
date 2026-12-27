@@ -2,13 +2,52 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-@keyframes sort-icon-in {
-  0% {
-    opacity: 0;
-    transform: scale(0.6) rotate(-90deg);
+@theme {
+  --animate-field-in: field-in 0.25s ease-out;
+
+  @keyframes field-in {
+    from {
+      opacity: 0;
+      transform: translateY(-6px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
   }
-  100% {
-    opacity: 1;
-    transform: scale(1) rotate(0deg);
+
+  --animate-fade-in: fade-in 0.35s ease-out both;
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  --animate-scale-in: scale-in 0.22s ease-out both;
+
+  @keyframes scale-in {
+    from {
+      opacity: 0;
+      transform: scale(0.96);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+}
+
+/* Respeta la preferencia de reducir movimiento */
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-in,
+  .animate-scale-in,
+  .animate-field-in {
+    animation: none;
   }
 }

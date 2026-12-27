@@ -19,6 +19,7 @@ export interface DayLoadStats {
 export interface TechnicianLoadStats {
   technicianId: string;
   technicianName: string;
+  technicianLastName: string;
   totalHours: number;
   maxWeeklyHours: number;
   isOverloaded: boolean;
@@ -212,6 +213,7 @@ export function calculateTechnicianLoad(
     return {
       technicianId: tech.id,
       technicianName: tech.name,
+      technicianLastName: tech.lastName,
       totalHours,
       maxWeeklyHours: tech.maxWeeklyHours,
       isOverloaded: totalHours > tech.maxWeeklyHours,

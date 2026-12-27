@@ -8,6 +8,7 @@ export interface AdminUser {
 
 export interface AdminSession {
   user: AdminUser;
+  accessToken: string;
   loggedInAt: string;
 }
 

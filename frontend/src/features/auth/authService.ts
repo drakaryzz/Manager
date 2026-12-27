@@ -1,43 +1,68 @@
-import type { AdminSession, LoginCredentials } from "./authTypes.ts";
+import axios from "axios";
+import type { AdminSession, AdminUser, LoginCredentials } from "./authTypes.ts";
+import {
+  ApiError,
+  fromAxiosError,
+  http,
+  SESSION_STORAGE_KEY,
+} from "@/lib/apiClient";
 
-const SESSION_STORAGE_KEY = "workshop_manager_admin_session_v1";
+export { ApiError } from "@/lib/apiClient";
 
-// Credenciales de prueba para facilitar las pruebas mientras no haya backend
-export const DEMO_ADMIN_CREDENTIALS: LoginCredentials = {
-  username: "admin",
-  password: "admin123",
-};
+interface BackendUser {
+  username: string;
+  role: "admin" | "user";
+}
 
-// Valida las credenciales básicas y crea la sesión del administrador
-export function loginAdmin(credentials: LoginCredentials): AdminSession {
-  const cleanUsername = credentials.username.trim();
+interface LoginResponse {
+  access_token: string;
+  token_type: "bearer";
+  user: BackendUser;
+}
+
+function toAdminUser(user: BackendUser): AdminUser {
+  return {
+    id: user.username,
+    username: user.username,
+    name:
+      user.username === "admin" ? "Administrador del Taller" : user.username,
+    role: "admin",
+  };
+}
+
+// Inicia sesión contra el backend real y guarda la sesión (con su token)
+export async function loginAdmin(
+  credentials: LoginCredentials,
+): Promise<AdminSession> {
+  const username = credentials.username.trim();
   const password = credentials.password;
 
-  if (!cleanUsername || !password) {
+  if (!username || !password) {
     throw new Error("Debes ingresar tu usuario y contraseña.");
   }
-  const isValidName = cleanUsername === DEMO_ADMIN_CREDENTIALS.username;
-  const isValidPassword = password === DEMO_ADMIN_CREDENTIALS.password;
 
-  if (!isValidName) {
-    throw new Error("Usuario incorrecto.");
+  try {
+    const { data } = await http.post<LoginResponse>("/auth/login", {
+      username,
+      password,
+    });
+
+    if (data.user.role !== "admin") {
+      throw new Error("Esta interfaz es solo para administradores del taller.");
+    }
+
+    const session: AdminSession = {
+      user: toAdminUser(data.user),
+      accessToken: data.access_token,
+      loggedInAt: new Date().toISOString(),
+    };
+
+    window.sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
+    return session;
+  } catch (err) {
+    if (err instanceof ApiError) throw err;
+    throw fromAxiosError(err);
   }
-  if (!isValidPassword) {
-    throw new Error("Contraseña incorrecta.");
-  }
-
-  const session: AdminSession = {
-    user: {
-      id: "admin-1",
-      username: cleanUsername,
-      name: "Administrador del Taller",
-      role: "admin",
-    },
-    loggedInAt: new Date().toISOString(),
-  };
-
-  window.sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
-  return session;
 }
 
 // Recupera la sesión guardada si existe y tiene estructura válida
@@ -47,17 +72,40 @@ export function getStoredSession(): AdminSession | null {
     if (!raw) return null;
 
     const parsed = JSON.parse(raw) as AdminSession;
-    if (!parsed?.user?.username || parsed.user.role !== "admin") {
+    if (
+      !parsed?.user?.username ||
+      parsed.user.role !== "admin" ||
+      !parsed.accessToken
+    ) {
       return null;
     }
-
     return parsed;
   } catch {
     return null;
   }
 }
 
-// Elimina la sesión actual para cerrar sesión de forma segura
+// Token del usuario actual
+export function getAccessToken(): string | null {
+  return getStoredSession()?.accessToken ?? null;
+}
+
+// Comprueba con /auth/me que el token guardado sigue siendo válido
+export async function verifySession(token: string): Promise<boolean> {
+  try {
+    const { data } = await http.get<BackendUser>("/auth/me", {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return data.role === "admin";
+  } catch (err) {
+    if (axios.isAxiosError(err)) {
+      if (err.response?.status === 401) return false;
+      return true;
+    }
+    return true;
+  }
+}
+
 export function logoutAdmin(): void {
   window.sessionStorage.removeItem(SESSION_STORAGE_KEY);
 }
