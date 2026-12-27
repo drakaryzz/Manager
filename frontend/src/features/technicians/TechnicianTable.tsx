@@ -1,3 +1,6 @@
+import { Badge } from "@/components/ui/Badge";
+import { Card } from "@/components/ui/Card";
+import { Button } from "@/components/ui/Button";
 import { Power, Trash2 } from "lucide-react";
 import type { Technician } from "@/types/technician.ts";
 import { SortableHeader } from "@/components/ui/SortableHeader";
@@ -20,13 +23,11 @@ const COLUMN_COUNT = 7;
 export function TechnicianTable({
   technicians,
   assignedCounts,
-  onToggleActive,
-  onDelete,
   sort,
   onSort,
 }: TechnicianTableProps) {
   return (
-    <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm transition-colors duration-300 dark:border-teal-900 dark:bg-teal-950 dark:shadow-lg dark:shadow-teal-950/40">
+    <Card className="overflow-x-auto">
       <table
         aria-label="Técnicos registrados"
         className="w-full border-collapse text-left text-sm"
@@ -90,7 +91,6 @@ export function TechnicianTable({
           ) : (
             technicians.map((technician) => {
               const assignedCount = assignedCounts[technician.id] ?? 0;
-              const isDeleteBlocked = assignedCount > 0;
               const fullName = `${technician.name} ${technician.lastName}`;
 
               return (
@@ -115,60 +115,50 @@ export function TechnicianTable({
                     {technician.maxWeeklyHours}h
                   </td>
                   <td className="px-4 py-3.5">
-                    <span
-                      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold transition-colors duration-200 ${
+                    <Badge
+                      className={
                         technician.active
                           ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200"
                           : "bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
-                      }`}
+                      }
                     >
                       {technician.active ? "Activo" : "Deshabilitado"}
-                    </span>
+                    </Badge>
                   </td>
                   <td className="px-4 py-3.5 text-slate-700 dark:text-slate-300">
                     {assignedCount === 0 ? "—" : assignedCount}
                   </td>
                   <td className="px-4 py-3.5">
                     <div className="flex items-center justify-end gap-2">
-                      <button
-                        type="button"
-                        onClick={() => onToggleActive(technician.id)}
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        // TODO(backend): habilitar cuando exista el endpoint
+                        aria-disabled
+                        title="Aún no disponible"
                         aria-label={`${
                           technician.active ? "Deshabilitar" : "Habilitar"
-                        } ${fullName}`}
-                        className="inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition-colors duration-200 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-300 cursor-pointer dark:border-teal-800 dark:bg-teal-900/60 dark:text-slate-200 dark:hover:bg-teal-900 dark:focus:ring-teal-700"
+                        } ${fullName} (aún no disponible)`}
+                        className="aria-disabled:hover:bg-white dark:aria-disabled:hover:bg-teal-900/60"
                       >
                         <Power className="h-3.5 w-3.5" />
                         <span>
                           {technician.active ? "Deshabilitar" : "Habilitar"}
                         </span>
-                      </button>
+                      </Button>
 
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (!isDeleteBlocked) onDelete(technician.id);
-                        }}
-                        aria-disabled={isDeleteBlocked}
-                        title={
-                          isDeleteBlocked
-                            ? "No se puede eliminar: tiene equipos asignados"
-                            : undefined
-                        }
-                        aria-label={
-                          isDeleteBlocked
-                            ? `Eliminar ${fullName} (no disponible: tiene equipos asignados)`
-                            : `Eliminar ${fullName}`
-                        }
-                        className={`inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-700 transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-red-300 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300 dark:focus:ring-red-800 ${
-                          isDeleteBlocked
-                            ? "cursor-not-allowed opacity-50"
-                            : "cursor-pointer hover:bg-red-100 dark:hover:bg-red-950/60"
-                        }`}
+                      <Button
+                        variant="danger"
+                        size="sm"
+                        // TODO(backend): habilitar cuando exista el endpoint
+                        aria-disabled
+                        title="Aún no disponible"
+                        aria-label={`Eliminar ${fullName} (aún no disponible)`}
+                        className="aria-disabled:hover:bg-red-50 dark:aria-disabled:hover:bg-red-950/40"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                         <span>Eliminar</span>
-                      </button>
+                      </Button>
                     </div>
                   </td>
                 </tr>
@@ -177,6 +167,6 @@ export function TechnicianTable({
           )}
         </tbody>
       </table>
-    </div>
+    </Card>
   );
 }

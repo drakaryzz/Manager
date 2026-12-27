@@ -1,3 +1,4 @@
+import { IconButton } from "@/components/ui/IconButton";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronDown, Search, X } from "lucide-react";
 
@@ -15,6 +16,7 @@ interface SearchableSelectProps {
   placeholder?: string;
   emptyMessage?: string;
   disabled?: boolean;
+  hasError?: boolean;
   onChange: (value: string) => void;
 }
 
@@ -33,6 +35,7 @@ export function SearchableSelect({
   placeholder = "Buscar y seleccionar…",
   emptyMessage = "Sin resultados.",
   disabled = false,
+  hasError = false,
   onChange,
 }: SearchableSelectProps) {
   const [isOpen, setIsOpen] = useState(false);
@@ -62,14 +65,17 @@ export function SearchableSelect({
       }
     };
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setIsOpen(false);
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopPropagation();
+      setIsOpen(false);
     };
 
     document.addEventListener("mousedown", onMouseDown);
-    document.addEventListener("keydown", onKeyDown);
+    document.addEventListener("keydown", onKeyDown, true);
     return () => {
       document.removeEventListener("mousedown", onMouseDown);
-      document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("keydown", onKeyDown, true);
     };
   }, [isOpen]);
 
@@ -91,54 +97,48 @@ export function SearchableSelect({
         {label}
       </label>
 
-      <button
-        id={id}
-        type="button"
-        disabled={disabled}
-        onClick={() => setIsOpen((prev) => !prev)}
-        aria-haspopup="listbox"
-        aria-expanded={isOpen}
-        className={[
-          "group inline-flex w-full items-center gap-2 rounded-xl border px-3 py-2 text-left text-sm font-medium shadow-sm",
-          "transition-all duration-200 ease-out focus:outline-none focus:ring-4 focus:ring-amber-500/15",
-          disabled
-            ? "cursor-not-allowed border-slate-200 bg-slate-50 text-slate-400 dark:border-teal-900 dark:bg-teal-950/40 dark:text-slate-500"
-            : selected
-              ? "cursor-pointer border-teal-600/40 bg-teal-50/60 text-slate-900 hover:bg-teal-50 dark:border-teal-700 dark:bg-teal-900/50 dark:text-white dark:hover:bg-teal-900/70"
-              : "cursor-pointer border-slate-300 bg-white text-slate-700 hover:border-slate-400 dark:border-teal-800 dark:bg-teal-900/40 dark:text-slate-300 dark:hover:border-teal-700",
-        ].join(" ")}
-      >
-        <Search className="h-3.5 w-3.5 shrink-0 text-slate-400 dark:text-slate-500" />
-        <span className="flex-1 truncate">
-          {selected ? selected.label : placeholder}
-        </span>
-        {selected && !disabled && (
+      <div className="relative">
+        <button
+          id={id}
+          type="button"
+          disabled={disabled}
+          onClick={() => setIsOpen((prev) => !prev)}
+          aria-haspopup="listbox"
+          aria-expanded={isOpen}
+          className={[
+            "group inline-flex w-full items-center gap-2 rounded-xl border py-2 pl-3 pr-3 text-left text-sm font-medium shadow-sm",
+            "transition-all duration-200 ease-out focus:outline-none focus:ring-4 focus:ring-amber-500/15",
+            disabled
+              ? "cursor-not-allowed border-slate-200 bg-slate-50 text-slate-400 dark:border-teal-900 dark:bg-teal-950/40 dark:text-slate-500"
+              : hasError
+                ? "cursor-pointer border-red-400 bg-white text-slate-700 dark:border-red-600 dark:bg-red-950/20 dark:text-slate-200"
+                : selected
+                  ? "cursor-pointer border-teal-600/40 bg-teal-50/60 text-slate-900 hover:bg-teal-50 dark:border-teal-700 dark:bg-teal-900/50 dark:text-white dark:hover:bg-teal-900/70"
+                  : "cursor-pointer border-slate-300 bg-white text-slate-700 hover:border-slate-400 dark:border-teal-800 dark:bg-teal-900/40 dark:text-slate-300 dark:hover:border-teal-700",
+          ].join(" ")}
+        >
+          <Search className="h-3.5 w-3.5 shrink-0 text-slate-400 dark:text-slate-500" />
           <span
-            role="button"
-            tabIndex={0}
+            className={`flex-1 truncate ${selected && !disabled ? "pr-7" : ""}`}
+          >
+            {selected ? selected.label : placeholder}
+          </span>
+          <ChevronDown
+            className={`h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200 dark:text-slate-500 ${
+              isOpen ? "rotate-180" : ""
+            }`}
+          />
+        </button>
+        {selected && !disabled && (
+          <IconButton
             aria-label="Limpiar selección"
-            onClick={(e) => {
-              e.stopPropagation();
-              onChange("");
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                e.stopPropagation();
-                onChange("");
-              }
-            }}
-            className="rounded p-0.5 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700 dark:hover:bg-teal-800 dark:hover:text-slate-200"
+            onClick={() => onChange("")}
+            className="absolute right-9 top-1/2 -translate-y-1/2"
           >
             <X className="h-3.5 w-3.5" />
-          </span>
+          </IconButton>
         )}
-        <ChevronDown
-          className={`h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200 dark:text-slate-500 ${
-            isOpen ? "rotate-180" : ""
-          }`}
-        />
-      </button>
+      </div>
 
       {isOpen && (
         <div className="absolute left-0 top-full z-30 mt-1.5 w-full overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg ring-1 ring-black/5 dark:border-teal-800 dark:bg-teal-950 dark:ring-white/5">
@@ -150,6 +150,14 @@ export function SearchableSelect({
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key !== "Enter") return;
+                  e.preventDefault();
+                  const first = filteredOptions[0];
+                  if (!first) return;
+                  onChange(first.value);
+                  setIsOpen(false);
+                }}
                 placeholder="Buscar por nombre o ID…"
                 className="w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pl-8 pr-2.5 text-xs text-slate-800 placeholder:text-slate-400 focus:border-teal-500 focus:bg-white focus:outline-none dark:border-teal-800 dark:bg-teal-900/60 dark:text-slate-100 dark:placeholder:text-slate-500"
               />

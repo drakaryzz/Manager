@@ -1,4 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
+import { DatePicker } from "@/components/ui/DatePicker";
+import { Alert } from "@/components/ui/Alert";
+import { Button } from "@/components/ui/Button";
+import { IconButton } from "@/components/ui/IconButton";
+import { Input } from "@/components/ui/Input";
+import { Modal } from "@/components/ui/Modal";
+import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { X } from "lucide-react";
 import {
@@ -14,7 +21,6 @@ import { calculateEquipmentPrice } from "@/lib/pricing";
 import { Select, type SelectOption } from "@/components/ui/Select";
 import { STATUS_CONFIG } from "./equipmentStatus";
 import { extractEquipmentIdSuffix, getTodayISO } from "./equipmentUtils";
-import { createPortal } from "react-dom";
 import { getSpecialtyLabel } from "@/features/technicians/techniciansService";
 
 interface EquipmentFormProps {
@@ -42,9 +48,6 @@ interface EquipmentFormValues {
 
 const MAX_DAILY_HOURS = 24;
 const ID_SUFFIX_LENGTH = 5;
-
-const FOCUSABLE_SELECTOR =
-  'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
 
 const DAY_LABELS: Record<DayOfWeek, string> = {
   monday: "Lun",
@@ -107,21 +110,6 @@ function inputClass(hasError: boolean): string {
   ].join(" ");
 }
 
-function prefixedInputWrapperClass(
-  hasError: boolean,
-  readOnly: boolean,
-): string {
-  return [
-    "flex w-full overflow-hidden rounded-xl border text-sm transition-colors duration-200",
-    "text-slate-900 dark:text-white",
-    "focus-within:ring-2",
-    readOnly ? "cursor-not-allowed opacity-60" : "",
-    hasError
-      ? "border-red-400 bg-white focus-within:border-red-500 focus-within:ring-red-500/30 dark:border-red-600 dark:bg-red-950/20 dark:focus-within:border-red-500 dark:focus-within:ring-red-500/40"
-      : "border-slate-300 bg-white focus-within:border-amber-500 focus-within:ring-amber-500/30 dark:border-teal-800 dark:bg-teal-900/40 dark:focus-within:border-amber-400 dark:focus-within:ring-amber-400/40",
-  ].join(" ");
-}
-
 function FieldError({ message }: { message?: string }) {
   if (!message) return null;
   return <p className="text-xs text-red-600 dark:text-red-400">{message}</p>;
@@ -181,8 +169,6 @@ function EquipmentFormDialog({
   onSubmitEquipment,
 }: EquipmentFormProps) {
   const [serverError, setServerError] = useState<string | null>(null);
-  const panelRef = useRef<HTMLDivElement>(null);
-  const previousFocusRef = useRef<HTMLElement | null>(null);
 
   const isEditing = equipmentToEdit !== null;
 
@@ -208,58 +194,6 @@ function EquipmentFormDialog({
       : buildCreateValues(suggestedId, defaultTechnicianId),
     mode: "onSubmit",
   });
-
-  useEffect(() => {
-    const originalOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = originalOverflow;
-    };
-  }, []);
-
-  useEffect(() => {
-    previousFocusRef.current = document.activeElement as HTMLElement | null;
-    const id = window.setTimeout(() => {
-      panelRef.current?.querySelector<HTMLInputElement>("input")?.focus();
-    }, 0);
-    return () => {
-      window.clearTimeout(id);
-      previousFocusRef.current?.focus?.();
-    };
-  }, []);
-
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        onClose();
-        return;
-      }
-      if (event.key !== "Tab") return;
-
-      const panel = panelRef.current;
-      if (!panel) return;
-      const focusables = Array.from(
-        panel.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
-      ).filter((el) => !el.hasAttribute("disabled"));
-      if (focusables.length === 0) return;
-
-      const first = focusables[0];
-      const last = focusables[focusables.length - 1];
-      const active = document.activeElement;
-
-      if (event.shiftKey && active === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && active === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
-
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [onClose]);
 
   const values = watch();
 
@@ -364,376 +298,322 @@ function EquipmentFormDialog({
     onClose();
   };
 
-  return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 dark:bg-black/70 animate-fade-in">
-      <div
-        ref={panelRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="equipment-form-title"
-        className="max-h-[calc(100vh-2rem)] w-full max-w-2xl space-y-5 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-xl animate-scale-in transition-colors duration-300 dark:border-teal-900 dark:bg-teal-950 dark:shadow-2xl dark:shadow-teal-950/60"
-      >
-        <div className="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-teal-900/50">
-          <div>
-            <h2
-              id="equipment-form-title"
-              className="text-lg font-bold text-slate-900 dark:text-white"
-            >
-              {isEditing
-                ? `Editar equipo ${equipmentToEdit.id}`
-                : "Nuevo equipo"}
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              {isEditing
-                ? "Modifica los datos del equipo"
-                : "Registrar un equipo recibido en el taller"}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Cerrar formulario"
-            className="rounded-lg p-1.5 text-red-500 transition-colors duration-200 hover:bg-red-50 hover:text-red-700 focus:outline-none focus:ring-2 focus:ring-red-300 cursor-pointer dark:text-red-400 dark:hover:bg-red-950/40 dark:hover:text-red-300 dark:focus:ring-red-800"
+  return (
+    <Modal
+      isOpen
+      onClose={onClose}
+      labelledBy="equipment-form-title"
+      className="max-w-2xl space-y-5"
+    >
+      <div className="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-teal-900/50">
+        <div>
+          <h2
+            id="equipment-form-title"
+            className="text-lg font-bold text-slate-900 dark:text-white"
           >
-            <X className="h-4 w-4" />
-          </button>
+            {isEditing ? `Editar equipo ${equipmentToEdit.id}` : "Nuevo equipo"}
+          </h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            {isEditing
+              ? "Modifica los datos del equipo"
+              : "Registrar un equipo recibido en el taller"}
+          </p>
         </div>
-
-        {serverError && (
-          <div
-            role="alert"
-            className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300"
-          >
-            {serverError}
-          </div>
-        )}
-
-        <form
-          onSubmit={handleSubmit(onValidSubmit)}
-          noValidate
-          className="space-y-4"
+        <IconButton
+          tone="danger"
+          onClick={onClose}
+          aria-label="Cerrar formulario"
         >
-          <fieldset>
-            <legend className={`${LABEL_CLASS} mb-1`}>Tipo de equipo</legend>
-            <div className="relative grid grid-cols-2 rounded-xl border border-slate-300 bg-slate-100 p-1 dark:border-teal-800 dark:bg-teal-900/40">
-              <span
-                aria-hidden="true"
-                style={{
-                  width: "calc((100% - 0.5rem) / 2)",
-                  transform:
-                    values.type === "electrical"
-                      ? "translateX(100%)"
-                      : "translateX(0)",
-                }}
-                className="absolute inset-y-1 left-1 rounded-lg bg-amber-500 shadow-sm transition-transform duration-300 ease-out motion-reduce:transition-none"
-              />
-              {TYPE_OPTIONS.map((option) => (
-                <label
-                  key={option.value}
-                  className="relative z-10 cursor-pointer"
-                >
-                  <input
-                    type="radio"
-                    value={option.value}
-                    {...register("type")}
-                    disabled={isEditing}
-                    className="peer sr-only"
-                  />
-                  <span className="block rounded-lg px-3 py-2 text-center text-sm font-semibold text-slate-600 transition-colors duration-300 peer-checked:text-slate-950 peer-focus-visible:ring-2 peer-focus-visible:ring-amber-500/50 dark:text-slate-300 dark:peer-checked:text-slate-950">
-                    {option.label}
-                  </span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
+          <X className="h-4 w-4" />
+        </IconButton>
+      </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="space-y-1">
-              <label htmlFor="equipment-id" className={LABEL_CLASS}>
-                ID
-              </label>
-              <div
-                className={prefixedInputWrapperClass(
-                  !!errors.idSuffix,
-                  isEditing,
-                )}
+      {serverError && <Alert>{serverError}</Alert>}
+
+      <form
+        onSubmit={handleSubmit(onValidSubmit)}
+        noValidate
+        className="space-y-4"
+      >
+        <fieldset>
+          <legend className={`${LABEL_CLASS} mb-1`}>Tipo de equipo</legend>
+          <div className="relative grid grid-cols-2 rounded-xl border border-slate-300 bg-slate-100 p-1 dark:border-teal-800 dark:bg-teal-900/40">
+            <span
+              aria-hidden="true"
+              style={{
+                width: "calc((100% - 0.5rem) / 2)",
+                transform:
+                  values.type === "electrical"
+                    ? "translateX(100%)"
+                    : "translateX(0)",
+              }}
+              className="absolute inset-y-1 left-1 rounded-lg bg-amber-500 shadow-sm transition-transform duration-300 ease-out motion-reduce:transition-none"
+            />
+            {TYPE_OPTIONS.map((option) => (
+              <label
+                key={option.value}
+                className="relative z-10 cursor-pointer"
               >
-                {prefixToShow && (
-                  <span
-                    aria-hidden="true"
-                    className="inline-flex select-none items-center border-r border-slate-200 bg-slate-50 px-3 font-mono text-xs font-semibold text-slate-500 dark:border-teal-800 dark:bg-teal-900/60 dark:text-slate-400"
-                  >
-                    {prefixToShow}
-                  </span>
-                )}
                 <input
-                  id="equipment-id"
-                  type="text"
-                  inputMode="numeric"
-                  placeholder="00001"
-                  autoComplete="off"
-                  maxLength={isEditing ? undefined : ID_SUFFIX_LENGTH}
-                  readOnly={isEditing}
-                  aria-invalid={!!errors.idSuffix}
-                  aria-describedby={
-                    errors.idSuffix ? "equipment-id-error" : undefined
-                  }
-                  {...register("idSuffix", {
-                    validate: (value) => {
-                      if (isEditing) return true;
-
-                      const trimmed = value.trim();
-                      if (!trimmed) return "El ID es obligatorio.";
-                      if (!/^\d{5}$/.test(trimmed))
-                        return "El ID debe tener exactamente 5 números (ej. 00001).";
-                      return true;
-                    },
-                  })}
-                  className={`w-full bg-transparent px-3 py-2 text-sm placeholder:text-slate-400 focus:outline-none dark:placeholder:text-slate-500 ${
-                    isEditing ? "cursor-not-allowed" : ""
-                  }`}
+                  type="radio"
+                  value={option.value}
+                  {...register("type")}
+                  disabled={isEditing}
+                  className="peer sr-only"
                 />
-              </div>
-              {errors.idSuffix && (
-                <p
-                  id="equipment-id-error"
-                  className="text-xs text-red-600 dark:text-red-400"
-                >
-                  {errors.idSuffix.message}
-                </p>
-              )}
-            </div>
-
-            <div className="space-y-1">
-              <label htmlFor="equipment-intake" className={LABEL_CLASS}>
-                Fecha de ingreso
+                <span className="block rounded-lg px-3 py-2 text-center text-sm font-semibold text-slate-600 transition-colors duration-300 peer-checked:text-slate-950 peer-focus-visible:ring-2 peer-focus-visible:ring-amber-500/50 dark:text-slate-300 dark:peer-checked:text-slate-950">
+                  {option.label}
+                </span>
               </label>
-              <input
+            ))}
+          </div>
+        </fieldset>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <Input
+            compact
+            id="equipment-id"
+            label="ID"
+            prefixText={prefixToShow}
+            inputMode="numeric"
+            placeholder="00001"
+            autoComplete="off"
+            maxLength={isEditing ? undefined : ID_SUFFIX_LENGTH}
+            readOnly={isEditing}
+            className="read-only:cursor-not-allowed read-only:opacity-60"
+            error={errors.idSuffix?.message}
+            {...register("idSuffix", {
+              validate: (value) => {
+                if (isEditing) return true;
+
+                const trimmed = value.trim();
+                if (!trimmed) return "El ID es obligatorio.";
+                if (!/^\d{5}$/.test(trimmed))
+                  return "El ID debe tener exactamente 5 números (ej. 00001).";
+                return true;
+              },
+            })}
+          />
+
+          <Controller
+            name="intakeDate"
+            control={control}
+            rules={{
+              required: "La fecha de ingreso es obligatoria.",
+            }}
+            render={({ field }) => (
+              <DatePicker
                 id="equipment-intake"
-                type="date"
-                aria-invalid={!!errors.intakeDate}
-                {...register("intakeDate", {
-                  required: "La fecha de ingreso es obligatoria.",
-                })}
-                className={inputClass(!!errors.intakeDate)}
+                label="Fecha de ingreso"
+                value={field.value}
+                onChange={field.onChange}
+                error={errors.intakeDate?.message}
               />
-              <FieldError message={errors.intakeDate?.message} />
-            </div>
+            )}
+          />
 
-            <div className="space-y-1">
-              <label htmlFor="equipment-cost" className={LABEL_CLASS}>
-                Costo inicial ($)
-              </label>
-              <input
-                id="equipment-cost"
+          <Input
+            compact
+            id="equipment-cost"
+            label="Costo inicial ($)"
+            type="number"
+            min={0}
+            step="0.01"
+            error={errors.initialCost?.message}
+            {...register("initialCost", {
+              valueAsNumber: true,
+              validate: (value) => {
+                if (Number.isNaN(value))
+                  return "El costo inicial es obligatorio.";
+                if (value < 0) return "El costo no puede ser negativo.";
+                return true;
+              },
+            })}
+          />
+
+          {values.type === "mechanical" ? (
+            <div key="classification" className={ENTER_ANIMATION}>
+              <Controller
+                name="classification"
+                control={control}
+                render={({ field }) => (
+                  <Select
+                    id="equipment-class"
+                    label="Clasificación"
+                    value={field.value}
+                    options={CLASSIFICATION_OPTIONS}
+                    onChange={field.onChange}
+                  />
+                )}
+              />
+            </div>
+          ) : (
+            <div key="consumption" className={ENTER_ANIMATION}>
+              <Input
+                compact
+                id="equipment-power"
+                label="Consumo por hora (kW)"
                 type="number"
                 min={0}
-                step="0.01"
-                aria-invalid={!!errors.initialCost}
-                {...register("initialCost", {
+                step="0.1"
+                error={errors.hourlyPowerConsumption?.message}
+                {...register("hourlyPowerConsumption", {
                   valueAsNumber: true,
-                  validate: (value) => {
+                  validate: (value, formValues) => {
+                    if (formValues.type !== "electrical") return true;
                     if (Number.isNaN(value))
-                      return "El costo inicial es obligatorio.";
-                    if (value < 0) return "El costo no puede ser negativo.";
+                      return "El consumo es obligatorio.";
+                    if (value <= 0) return "El consumo debe ser mayor a 0.";
                     return true;
                   },
                 })}
-                className={inputClass(!!errors.initialCost)}
               />
-              <FieldError message={errors.initialCost?.message} />
             </div>
+          )}
 
-            {values.type === "mechanical" ? (
-              <div key="classification" className={ENTER_ANIMATION}>
-                <Controller
-                  name="classification"
-                  control={control}
-                  render={({ field }) => (
-                    <Select
-                      id="equipment-class"
-                      label="Clasificación"
-                      value={field.value}
-                      options={CLASSIFICATION_OPTIONS}
-                      onChange={field.onChange}
-                    />
-                  )}
-                />
-              </div>
-            ) : (
-              <div key="consumption" className={`space-y-1 ${ENTER_ANIMATION}`}>
-                <label htmlFor="equipment-power" className={LABEL_CLASS}>
-                  Consumo por hora (kW)
-                </label>
-                <input
-                  id="equipment-power"
-                  type="number"
-                  min={0}
-                  step="0.1"
-                  aria-invalid={!!errors.hourlyPowerConsumption}
-                  {...register("hourlyPowerConsumption", {
-                    valueAsNumber: true,
-                    validate: (value, formValues) => {
-                      if (formValues.type !== "electrical") return true;
-                      if (Number.isNaN(value))
-                        return "El consumo es obligatorio.";
-                      if (value <= 0) return "El consumo debe ser mayor a 0.";
-                      return true;
-                    },
-                  })}
-                  className={inputClass(!!errors.hourlyPowerConsumption)}
-                />
-                <FieldError message={errors.hourlyPowerConsumption?.message} />
-              </div>
-            )}
-
-            <div className="space-y-1">
-              <Controller
-                name="technicianId"
-                control={control}
-                rules={{ required: "Selecciona un técnico." }}
-                render={({ field }) => (
-                  <Select
-                    id="equipment-technician"
-                    label="Técnico asignado"
-                    value={field.value}
-                    options={technicianOptions}
-                    onChange={field.onChange}
-                    placeholder={
-                      availableTechnicians.length === 0
-                        ? "Sin técnicos activos"
-                        : "Selecciona un técnico"
-                    }
-                    hasError={!!errors.technicianId}
-                    disabled={availableTechnicians.length === 0}
-                  />
-                )}
-              />
-              <FieldError message={errors.technicianId?.message} />
-              {availableTechnicians.length === 0 && (
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Habilita un técnico en la sección Técnicos para poder asignar
-                  equipos.
-                </p>
-              )}
-            </div>
-
+          <div className="space-y-1">
             <Controller
-              name="status"
+              name="technicianId"
               control={control}
+              rules={{ required: "Selecciona un técnico." }}
               render={({ field }) => (
-                <Select
-                  id="equipment-status"
-                  label="Estado"
+                <SearchableSelect
+                  id="equipment-technician"
+                  label="Técnico asignado"
                   value={field.value}
-                  options={STATUS_SELECT_OPTIONS}
+                  options={technicianOptions}
                   onChange={field.onChange}
+                  emptyMessage="No hay técnicos que coincidan."
+                  placeholder={
+                    availableTechnicians.length === 0
+                      ? "Sin técnicos activos"
+                      : "Buscar por nombre o ID…"
+                  }
+                  hasError={!!errors.technicianId}
+                  disabled={availableTechnicians.length === 0}
                 />
               )}
             />
-
-            {values.status === "delivered" && (
-              <div className={`space-y-1 ${ENTER_ANIMATION}`}>
-                <label htmlFor="equipment-delivery" className={LABEL_CLASS}>
-                  Fecha de entrega
-                </label>
-                <input
-                  id="equipment-delivery"
-                  type="date"
-                  aria-invalid={!!errors.deliveryDate}
-                  {...register("deliveryDate", {
-                    validate: (value, formValues) => {
-                      if (formValues.status !== "delivered") return true;
-                      if (!value) return "La fecha de entrega es obligatoria.";
-                      if (value < formValues.intakeDate)
-                        return "No puede ser anterior a la fecha de ingreso.";
-                      return true;
-                    },
-                  })}
-                  className={inputClass(!!errors.deliveryDate)}
-                />
-                <FieldError message={errors.deliveryDate?.message} />
-              </div>
+            <FieldError message={errors.technicianId?.message} />
+            {availableTechnicians.length === 0 && (
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Habilita un técnico en la sección Técnicos para poder asignar
+                equipos.
+              </p>
             )}
           </div>
 
-          <fieldset>
-            <legend className={`${LABEL_CLASS} mb-1`}>Horas por día</legend>
-            <div className="grid grid-cols-4 gap-2 sm:grid-cols-7">
-              {DAYS_OF_WEEK.map((day) => (
-                <div key={day} className="space-y-1 text-center">
-                  <label
-                    htmlFor={`equipment-hours-${day}`}
-                    className="block text-xs font-medium text-slate-500 dark:text-slate-400"
-                  >
-                    {DAY_LABELS[day]}
-                  </label>
-                  <input
-                    id={`equipment-hours-${day}`}
-                    type="number"
-                    min={0}
-                    max={MAX_DAILY_HOURS}
-                    step="0.5"
-                    aria-invalid={!!errors.dailyHours?.[day]}
-                    {...register(`dailyHours.${day}` as const, {
-                      valueAsNumber: true,
-                      validate: validateDayHours,
-                    })}
-                    className={`${inputClass(!!errors.dailyHours?.[day])} text-center`}
+          <Controller
+            name="status"
+            control={control}
+            render={({ field }) => (
+              <Select
+                id="equipment-status"
+                label="Estado"
+                value={field.value}
+                options={STATUS_SELECT_OPTIONS}
+                onChange={field.onChange}
+              />
+            )}
+          />
+
+          {values.status === "delivered" && (
+            <div className={ENTER_ANIMATION}>
+              <Controller
+                name="deliveryDate"
+                control={control}
+                rules={{
+                  validate: (value, formValues) => {
+                    if (formValues.status !== "delivered") return true;
+                    if (!value) return "La fecha de entrega es obligatoria.";
+                    if (value < formValues.intakeDate)
+                      return "No puede ser anterior a la fecha de ingreso.";
+                    return true;
+                  },
+                }}
+                render={({ field }) => (
+                  <DatePicker
+                    id="equipment-delivery"
+                    label="Fecha de entrega"
+                    value={field.value}
+                    onChange={field.onChange}
+                    min={values.intakeDate}
+                    error={errors.deliveryDate?.message}
                   />
-                </div>
-              ))}
+                )}
+              />
             </div>
-            <div className="mt-1">
-              <FieldError message={hoursError} />
-            </div>
-          </fieldset>
+          )}
+        </div>
 
-          <div className="space-y-1.5 rounded-xl bg-slate-100 px-4 py-3.5 text-sm text-slate-700 transition-colors duration-300 dark:bg-teal-900/60 dark:text-slate-200">
-            <div className="flex items-center justify-between">
-              <span>Horas totales</span>
-              <span>{roundedHours} h</span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span>Costo inicial</span>
-              <span>${toNumber(values.initialCost).toFixed(2)}</span>
-            </div>
-            <div
-              key={values.type}
-              className={`flex items-center justify-between ${ENTER_ANIMATION}`}
-            >
-              <span>{surchargeLabel}</span>
-              <span>+ ${surcharge.toFixed(2)}</span>
-            </div>
-            <div className="flex items-center justify-between border-t border-slate-200 pt-1.5 dark:border-teal-800">
-              <span>Precio final</span>
-              <span>${finalPrice.toFixed(2)}</span>
-            </div>
+        <fieldset>
+          <legend className={`${LABEL_CLASS} mb-1`}>Horas por día</legend>
+          <div className="grid grid-cols-4 gap-2 sm:grid-cols-7">
+            {DAYS_OF_WEEK.map((day) => (
+              <div key={day} className="space-y-1 text-center">
+                <label
+                  htmlFor={`equipment-hours-${day}`}
+                  className="block text-xs font-medium text-slate-500 dark:text-slate-400"
+                >
+                  {DAY_LABELS[day]}
+                </label>
+                <input
+                  id={`equipment-hours-${day}`}
+                  type="number"
+                  min={0}
+                  max={MAX_DAILY_HOURS}
+                  step="0.5"
+                  aria-invalid={!!errors.dailyHours?.[day]}
+                  {...register(`dailyHours.${day}` as const, {
+                    valueAsNumber: true,
+                    validate: validateDayHours,
+                  })}
+                  className={`${inputClass(!!errors.dailyHours?.[day])} text-center`}
+                />
+              </div>
+            ))}
           </div>
+          <div className="mt-1">
+            <FieldError message={hoursError} />
+          </div>
+        </fieldset>
 
-          <div className="flex items-center justify-end gap-2.5 border-t border-slate-100 pt-4 dark:border-teal-900/50">
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition-colors duration-200 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-300 cursor-pointer dark:border-teal-800 dark:text-slate-200 dark:hover:bg-teal-900 dark:focus:ring-teal-700"
-            >
-              Cancelar
-            </button>
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-medium text-white transition-colors duration-200 hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-400 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer dark:bg-amber-500 dark:text-slate-950 dark:hover:bg-amber-400 dark:focus:ring-amber-400/60"
-            >
-              {isSubmitting
-                ? "Guardando..."
-                : isEditing
-                  ? "Guardar cambios"
-                  : "Guardar equipo"}
-            </button>
+        <div className="space-y-1.5 rounded-xl bg-slate-100 px-4 py-3.5 text-sm text-slate-700 transition-colors duration-300 dark:bg-teal-900/60 dark:text-slate-200">
+          <div className="flex items-center justify-between">
+            <span>Horas totales</span>
+            <span>{roundedHours} h</span>
           </div>
-        </form>
-      </div>
-    </div>,
-    document.body,
+          <div className="flex items-center justify-between">
+            <span>Costo inicial</span>
+            <span>${toNumber(values.initialCost).toFixed(2)}</span>
+          </div>
+          <div
+            key={values.type}
+            className={`flex items-center justify-between ${ENTER_ANIMATION}`}
+          >
+            <span>{surchargeLabel}</span>
+            <span>+ ${surcharge.toFixed(2)}</span>
+          </div>
+          <div className="flex items-center justify-between border-t border-slate-200 pt-1.5 dark:border-teal-800">
+            <span>Precio final</span>
+            <span>${finalPrice.toFixed(2)}</span>
+          </div>
+        </div>
+
+        <div className="flex items-center justify-end gap-2.5 border-t border-slate-100 pt-4 dark:border-teal-900/50">
+          <Button variant="secondary" onClick={onClose}>
+            Cancelar
+          </Button>
+          <Button
+            type="submit"
+            variant="submit"
+            isLoading={isSubmitting}
+            loadingText="Guardando..."
+          >
+            {isEditing ? "Guardar cambios" : "Guardar equipo"}
+          </Button>
+        </div>
+      </form>
+    </Modal>
   );
 }

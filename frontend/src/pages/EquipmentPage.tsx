@@ -1,3 +1,9 @@
+import { Pagination } from "@/components/ui/Pagination";
+import { usePagination } from "@/lib/usePagination";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { Alert } from "@/components/ui/Alert";
+import { Button } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
 import { useMemo, useState } from "react";
 import { Plus } from "lucide-react";
 import { EquipmentFilters } from "@/features/equipment/EquipmentFilters";
@@ -113,6 +119,11 @@ export function EquipmentPage({ hourlyRate }: EquipmentPageProps) {
     technicianNameById,
   ]);
 
+  const { page, pageCount, pageItems, setPage } = usePagination(
+    displayedEquipment,
+    JSON.stringify([searchQuery, typeFilter, statusFilter, sort]),
+  );
+
   const hasActiveFilters =
     searchQuery !== "" || typeFilter !== "" || statusFilter !== "";
 
@@ -158,42 +169,27 @@ export function EquipmentPage({ hourlyRate }: EquipmentPageProps) {
   return (
     <section className="p-6 text-slate-900 dark:text-slate-100">
       <div className="mx-auto max-w-6xl space-y-4">
-        <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-colors duration-300 dark:border-teal-900 dark:bg-teal-950 dark:shadow-lg dark:shadow-teal-950/40">
-          <div>
-            <h1 className="text-2xl font-bold text-slate-900 dark:text-white">
-              Equipos
-            </h1>
-            <p className="text-sm text-slate-500 dark:text-slate-400">
-              Equipos recibidos esta semana y su precio estimado
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2.5">
-            <button
-              type="button"
-              onClick={openCreateForm}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 px-4 py-2 text-sm font-semibold text-slate-950 transition-colors duration-200 hover:bg-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-500/50 cursor-pointer dark:focus:ring-amber-400/60"
-            >
+        <PageHeader
+          title="Equipos"
+          description="Equipos recibidos esta semana y su precio estimado"
+          action={
+            <Button onClick={openCreateForm}>
               <Plus className="h-4 w-4" />
               <span>Nuevo equipo</span>
-            </button>
-          </div>
-        </header>
+            </Button>
+          }
+        />
 
         {error && (
-          <div
-            role="alert"
-            className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 transition-colors duration-200 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300"
+          <Alert
+            action={
+              <Button variant="danger" size="sm" onClick={refetch}>
+                Reintentar
+              </Button>
+            }
           >
-            <span>{error}</span>
-            <button
-              type="button"
-              onClick={refetch}
-              className="rounded-lg border border-red-300 bg-white px-2.5 py-1.5 text-xs font-medium text-red-700 transition-colors hover:bg-red-50 focus:outline-none focus:ring-2 focus:ring-red-300 cursor-pointer dark:border-red-800 dark:bg-red-950/60 dark:text-red-200 dark:hover:bg-red-950"
-            >
-              Reintentar
-            </button>
-          </div>
+            {error}
+          </Alert>
         )}
 
         <EquipmentSummary equipment={equipment} hourlyRate={hourlyRate} />
@@ -211,24 +207,27 @@ export function EquipmentPage({ hourlyRate }: EquipmentPageProps) {
         />
 
         {loading ? (
-          <div className="rounded-2xl border border-slate-200 bg-white px-4 py-10 text-center text-sm text-slate-500 shadow-sm transition-colors duration-300 dark:border-teal-900 dark:bg-teal-950 dark:text-slate-400">
+          <Card className="px-4 py-10 text-center text-sm text-slate-500 dark:text-slate-400">
             Cargando equipos…
-          </div>
+          </Card>
         ) : (
-          <EquipmentTable
-            equipment={displayedEquipment}
-            technicians={technicians}
-            hourlyRate={hourlyRate}
-            emptyMessage={
-              hasActiveFilters
-                ? "No hay equipos que coincidan con la búsqueda o los filtros actuales."
-                : "No hay equipos registrados."
-            }
-            sort={sort}
-            onSort={cycle}
-            onEdit={openEditForm}
-            onDelete={(id) => setPendingAction({ type: "delete", id })}
-          />
+          <>
+            <EquipmentTable
+              equipment={pageItems}
+              technicians={technicians}
+              hourlyRate={hourlyRate}
+              emptyMessage={
+                hasActiveFilters
+                  ? "No hay equipos que coincidan con la búsqueda o los filtros actuales."
+                  : "No hay equipos registrados."
+              }
+              sort={sort}
+              onSort={cycle}
+              onEdit={openEditForm}
+              onDelete={(id) => setPendingAction({ type: "delete", id })}
+            />
+            <Pagination page={page} pageCount={pageCount} onChange={setPage} />
+          </>
         )}
       </div>
 

@@ -1,6 +1,3 @@
-import * as XLSX from "xlsx";
-import { jsPDF } from "jspdf";
-import html2canvas from "html2canvas-pro";
 import {
   DAYS_OF_WEEK,
   type Equipment,
@@ -274,7 +271,9 @@ export function exportReportToCSV(report: ReportData) {
   );
 }
 
-export function exportReportToExcel(report: ReportData) {
+export async function exportReportToExcel(report: ReportData) {
+  // Las librerías pesadas se descargan solo al exportar
+  const XLSX = await import("xlsx");
   const wb = XLSX.utils.book_new();
 
   const summarySheet = XLSX.utils.aoa_to_sheet([
@@ -316,6 +315,10 @@ export function exportReportToExcel(report: ReportData) {
 }
 
 export async function exportReportElementToPDF(element: HTMLElement) {
+  const [{ jsPDF }, { default: html2canvas }] = await Promise.all([
+    import("jspdf"),
+    import("html2canvas-pro"),
+  ]);
   const canvas = await html2canvas(element, {
     scale: 2,
     useCORS: true,

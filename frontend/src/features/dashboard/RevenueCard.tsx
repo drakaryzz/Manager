@@ -1,4 +1,4 @@
-import { CARD_CLASS } from "./cardStyles";
+import { Card } from "@/components/ui/Card";
 import { formatHours, formatMoney } from "./format";
 
 interface RevenueCardProps {
@@ -46,7 +46,7 @@ export function RevenueCard({
       : undefined;
 
   return (
-    <div className={`${CARD_CLASS} flex flex-col justify-between gap-5 p-5`}>
+    <Card className={`flex flex-col justify-between gap-5 p-5`}>
       {/* Parte superior: Se agregó text-center para centrar el total */}
       <div className="text-center">
         <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -67,6 +67,6 @@ export function RevenueCard({
           detail={lowestDetail}
         />
       </dl>
-    </div>
+    </Card>
   );
 }

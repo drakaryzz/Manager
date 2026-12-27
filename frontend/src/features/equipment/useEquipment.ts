@@ -7,54 +7,8 @@ import {
   updateDevice,
 } from "./deviceService";
 
-// TODO(backend): capa temporal de overrides locales para que eliminar
-// funcione y sobreviva recargas mientras no exista DELETE /devices/{id}.
-const EQUIPMENT_OVERRIDES_STORAGE_KEY =
-  "workshop_manager_equipment_overrides_v1";
-
-interface EquipmentOverrides {
-  deleted: string[];
-}
-
-function loadOverrides(): EquipmentOverrides {
-  try {
-    const raw = window.localStorage.getItem(EQUIPMENT_OVERRIDES_STORAGE_KEY);
-    if (!raw) return { deleted: [] };
-    const parsed = JSON.parse(raw) as Partial<EquipmentOverrides>;
-    return {
-      deleted: Array.isArray(parsed.deleted)
-        ? parsed.deleted.filter((v): v is string => typeof v === "string")
-        : [],
-    };
-  } catch {
-    return { deleted: [] };
-  }
-}
-
-function saveOverrides(overrides: EquipmentOverrides) {
-  try {
-    window.localStorage.setItem(
-      EQUIPMENT_OVERRIDES_STORAGE_KEY,
-      JSON.stringify(overrides),
-    );
-  } catch {
-    // Si localStorage falla, el estado en memoria sigue funcionando
-  }
-}
-
-function applyOverrides(
-  list: Equipment[],
-  overrides: EquipmentOverrides,
-): Equipment[] {
-  const deleted = new Set(overrides.deleted);
-  return list.filter((item) => !deleted.has(item.id));
-}
-
 export function useEquipment() {
   const [equipment, setEquipment] = useState<Equipment[]>([]);
-  const [overrides, setOverrides] = useState<EquipmentOverrides>(() =>
-    loadOverrides(),
-  );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
@@ -70,10 +24,6 @@ export function useEquipment() {
   }, []);
 
   useEffect(() => {
-    saveOverrides(overrides);
-  }, [overrides]);
-
-  useEffect(() => {
     let cancelled = false;
     setLoading(true);
     setError(null);
@@ -81,7 +31,7 @@ export function useEquipment() {
     listDevices()
       .then((list) => {
         if (cancelled) return;
-        setEquipment(list); // sin applyOverrides
+        setEquipment(list);
       })
       .catch((err) => {
         if (cancelled) return;
@@ -105,10 +55,6 @@ export function useEquipment() {
       try {
         const created = await createDevice(newEquipment);
         setEquipment((prev) => [...prev, created]);
-
-        setOverrides((prev) => ({
-          deleted: prev.deleted.filter((id) => id !== created.id),
-        }));
 
         return null;
       } catch (err) {
@@ -182,9 +128,6 @@ export function useEquipment() {
   // TODO(backend): reemplazar por DELETE /devices/{id} cuando exista.
   const deleteEquipment = useCallback((id: string) => {
     setEquipment((prev) => prev.filter((item) => item.id !== id));
-    setOverrides((prev) => ({
-      deleted: Array.from(new Set([...prev.deleted, id])),
-    }));
   }, []);
 
   return {

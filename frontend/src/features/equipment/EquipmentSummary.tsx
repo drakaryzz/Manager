@@ -1,3 +1,4 @@
+import { Card } from "@/components/ui/Card";
 import type { Equipment } from "@/types/equipment";
 import { calculateEquipmentPrice } from "@/lib/pricing";
 import {
@@ -5,14 +6,14 @@ import {
   calculateTypeComparison,
 } from "@/lib/statistics";
 import { STATUS_CONFIG, STATUS_ORDER } from "./equipmentStatus";
+import { TYPE_COLORS } from "@/lib/typeColors";
 
 interface EquipmentSummaryProps {
   equipment: Equipment[];
   hourlyRate: number;
 }
 
-const CARD_CLASS =
-  "flex flex-col gap-1.5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition-colors duration-300 dark:border-teal-900 dark:bg-teal-950 dark:shadow-lg dark:shadow-teal-950/40";
+const CARD_CLASS = "flex flex-col gap-1.5 p-4";
 
 const FOOTER_CLASS =
   "mt-auto border-t border-slate-100 pt-2.5 dark:border-teal-900/60";
@@ -55,13 +56,13 @@ export function EquipmentSummary({
     {
       key: "mechanical",
       label: "Mecánicos",
-      barClassName: "bg-amber-500",
+      barClassName: TYPE_COLORS.mechanical.bg,
       stats: byType.mechanical,
     },
     {
       key: "electrical",
       label: "Eléctricos",
-      barClassName: "bg-teal-500 dark:bg-teal-300",
+      barClassName: TYPE_COLORS.electrical.bg,
       stats: byType.electrical,
     },
   ] as const;
@@ -69,7 +70,7 @@ export function EquipmentSummary({
   return (
     <div className="grid gap-4 md:grid-cols-[1fr_1fr_1.8fr]">
       {/* Tarjeta 1: cantidad de equipos y desglose por estado */}
-      <div className={CARD_CLASS}>
+      <Card className={CARD_CLASS}>
         <p className="text-xs text-slate-500 dark:text-slate-400">
           Equipos facturados esta semana
         </p>
@@ -111,10 +112,10 @@ export function EquipmentSummary({
             ))}
           </ul>
         </div>
-      </div>
+      </Card>
 
       {/* Tarjeta 2: total facturado */}
-      <div className={CARD_CLASS}>
+      <Card className={CARD_CLASS}>
         <p className="text-xs text-slate-500 dark:text-slate-400">
           Total facturado
         </p>
@@ -133,10 +134,10 @@ export function EquipmentSummary({
               : "sin equipos"}
           </p>
         </div>
-      </div>
+      </Card>
 
       {/* Tarjeta 3: comparativa de ingresos por tipo */}
-      <div className={`${CARD_CLASS} gap-3`}>
+      <Card className={`${CARD_CLASS} gap-3`}>
         <p className="text-xs text-slate-500 dark:text-slate-400">
           Ingresos por tipo de equipo
         </p>
@@ -165,7 +166,7 @@ export function EquipmentSummary({
             </div>
           );
         })}
-      </div>
+      </Card>
     </div>
   );
 }
