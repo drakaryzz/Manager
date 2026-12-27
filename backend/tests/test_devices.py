@@ -3,18 +3,23 @@ from datetime import date
 import pytest
 
 URL = "/devices"
+
+
 @pytest.fixture
 def client(client):
     body = client.post("/auth/login",
                        json={"username": "admin", "password": "admin-test-pass"}).json()
     client.headers["Authorization"] = f"Bearer {body['access_token']}"
+    for specialty in ("mechanical", "electrical"):   # técnicos 1 y 2
+        client.post("/technicians", json={"name": "Ana", "lastName": "Test",
+                                          "specialty": specialty, "maxWeeklyHours": 40})
     return client
 
 
 def mechanical(**overrides):
     data = {"device_type": "mechanical", "id": "ABC12345", "hours_per_day": [8, 6, 7],
             "initial_cost_price": 500, "classification": "A",
-            "technician_id": "T001"}
+            "technician_id": 1}
     data.update(overrides)
     return data
 
@@ -22,7 +27,7 @@ def mechanical(**overrides):
 def electrical(**overrides):
     data = {"device_type": "electrical", "id": "ELE12345", "hours_per_day": [8, 6, 7],
             "initial_cost_price": 500, "consumption_kw_h": 100,
-            "technician_id": "T001"}
+            "technician_id": 2}
     data.update(overrides)
     return data
 
@@ -101,7 +106,7 @@ def test_default_status_is_under_review(client):
     # No status or delivery date was sent: the defaults are used
     assert body["status"] == "under_review"
     assert body["delivery_date"] is None
-    assert body["technician_id"] == "T001"
+    assert body["technician_id"] == 1
 
 
 def test_intake_date_defaults_to_today(client):
@@ -138,10 +143,10 @@ def test_blank_technician_is_rejected(client):
 
 def test_new_fields_are_saved_in_the_database(client):
     # Create with workshop data and read it back: checks the new SQLite columns
-    data = mechanical(technician_id="T007", status="in_repair", intake_date="2026-12-01")
+    data = mechanical(technician_id=1, status="in_repair", intake_date="2026-12-01")
     client.post(URL, json=data)
     body = client.get(f"{URL}/ABC12345").json()
-    assert body["technician_id"] == "T007"
+    assert body["technician_id"] == 1
     assert body["status"] == "in_repair"
     assert body["intake_date"] == "2026-12-01"
 
@@ -199,3 +204,11 @@ def test_patch_delivered_with_date_is_saved(client):
 def test_patch_status_device_not_found(client):
     response = client.patch(f"{URL}/ZZZ99999/status", json={"status": "in_repair"})
     assert response.status_code == 404
+
+
+def test_wrong_specialty_is_rejected(client):
+    assert client.post(URL, json=mechanical(technician_id=2)).status_code == 422
+
+
+def test_unknown_technician_is_rejected(client):
+    assert client.post(URL, json=mechanical(technician_id=99)).status_code == 422

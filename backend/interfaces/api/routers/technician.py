@@ -49,10 +49,14 @@ def get_technician(technician_id: int, repo=Depends(get_technician_repository)):
 @router.patch("/{technician_id}", response_model=TechnicianResponse,
               dependencies=[Depends(require_admin)])
 def update_technician(technician_id: int, data: TechnicianUpdate,
-                      repo=Depends(get_technician_repository)):
+                      repo=Depends(get_technician_repository),
+                      devices=Depends(get_device_repository)):
     current = _find(repo, technician_id)
     # replace() vuelve a ejecutar las validaciones del dominio
     updated = replace(current, **data.model_dump(exclude_none=True))
+    changes_work = not updated.active or updated.specialty != current.specialty
+    if changes_work and devices.has_pending(technician_id):
+        raise Conflict("Reassign the technician's pending devices first.")
     repo.update(updated)
     return updated
 
@@ -63,6 +67,6 @@ def delete_technician(technician_id: int,
                       repo=Depends(get_technician_repository),
                       devices=Depends(get_device_repository)):
     _find(repo, technician_id)
-    if devices.has_technician(str(technician_id)):
+    if devices.has_technician((technician_id)):
         raise Conflict("The technician has devices. Set active to false instead.")
     repo.delete(technician_id)

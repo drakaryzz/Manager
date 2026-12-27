@@ -1,10 +1,10 @@
 from datetime import date
 from typing import Literal, Optional
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 Status = Literal["under_review", "in_repair", "ready_for_pickup", "delivered"]
-
+ 
 
 class DeviceCreate(BaseModel):
     device_type: Literal["mechanical", "electrical"]
