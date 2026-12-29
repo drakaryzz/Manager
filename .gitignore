@@ -12,3 +12,4 @@ __pycache__/
 *.deb
 DB/
 .secret_key
+.vscode/
