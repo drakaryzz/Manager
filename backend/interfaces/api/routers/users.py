@@ -28,6 +28,9 @@ def login(payload: LoginRequest, manager: UserManager = Depends(get_user_manager
 def me(user: User = Depends(get_current_user)):
     return _to_out(user)
 
+@auth_router.get("/permissions", response_model=list[str])
+def my_permissions(user: User = Depends(get_current_user)):
+    return sorted(ROLE_PERMISSIONS.get(user.role, set()))
 
 @router.post("", response_model=UserOut, status_code=status.HTTP_201_CREATED)
 def create_user(payload: UserCreate,
@@ -40,3 +43,16 @@ def create_user(payload: UserCreate,
 def list_users(_admin: User = Depends(require_admin),
                manager: UserManager = Depends(get_user_manager)):
     return [_to_out(u) for u in manager.list_all()]
+
+@router.patch("/{username}", response_model=UserOut)
+def update_user(username: str, payload: UserUpdate,
+                _admin: User = Depends(require_permission("users:manage")),
+                manager: UserManager = Depends(get_user_manager)):
+    return _to_out(manager.update(username, payload.role, payload.password))
+ 
+ 
+@router.delete("/{username}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_user(username: str,
+                admin: User = Depends(require_permission("users:manage")),
+                manager: UserManager = Depends(get_user_manager)):
+    manager.delete(username, admin.username)

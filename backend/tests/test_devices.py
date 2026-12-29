@@ -21,6 +21,11 @@ def electrical(**overrides):
     return data
 
 
+@pytest.fixture
+def client(admin):
+    return admin
+
+
 def test_create_mechanical_ok(client):
     response = client.post(URL, json=mechanical())
     assert response.status_code == 201

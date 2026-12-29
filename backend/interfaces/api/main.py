@@ -3,9 +3,12 @@ from fastapi.responses import JSONResponse
 
 from domain.errors import AuthenticationError, Conflict, NotFound, ValidationError
 
-from interfaces.api.routers import devices, technician, users
+from interfaces.api.audit import audit_middleware
+from interfaces.api.routers import (accounting, devices, maintenance, reports,
+                                    technician, users, work_orders)
 
 app = FastAPI(title="Manager", description="API del taller de reparaciones")
+app.middleware("http")(audit_middleware)
 
 
 @app.exception_handler(ValidationError)
@@ -34,3 +37,7 @@ app.include_router(devices.router, prefix="/devices", tags=["devices"])
 app.include_router(technician.router, prefix="/technicians", tags=["technicians"])
 app.include_router(users.auth_router, prefix="/auth", tags=["auth"])
 app.include_router(users.router, prefix="/users", tags=["users"])
+app.include_router(work_orders.router, prefix="/work-orders", tags=["work orders"])
+app.include_router(accounting.router, tags=["budgets and accounting"])
+app.include_router(maintenance.router, tags=["evaluations and maintenance"])
+app.include_router(reports.router, tags=["reports and audit"])

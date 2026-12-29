@@ -31,3 +31,23 @@ def clean_state():
 @pytest.fixture
 def client():
     return TestClient(app)
+
+
+def _login(username, password):
+    client = TestClient(app)
+    token = client.post("/auth/login", json={
+        "username": username, "password": password}).json()["access_token"]
+    client.headers["Authorization"] = f"Bearer {token}"
+    return client
+
+
+@pytest.fixture
+def admin():
+    """Cliente con la sesión del administrador ya iniciada."""
+    return _login("admin", "admin-test-pass")
+
+
+@pytest.fixture
+def staff():
+    """Cliente con la sesión del usuario común."""
+    return _login("taller", "user-test-pass")

@@ -3,8 +3,8 @@ from __future__ import annotations
 import logging
 import time
 
-from domain.errors import AuthenticationError, Conflict
-from domain.users.user import ADMIN_ROLE, USER_ROLE, User, derive_key
+from domain.errors import AuthenticationError, Conflict, NotFound
+from domain.users.user import ADMIN_ROLE, USER_ROLE, User, derive_key, validate_role
 
 logger = logging.getLogger(__name__)
 
@@ -75,6 +75,37 @@ class UserManager:
         user = User.create(name, password, role)   # validates and hashes the password
         self._repo.add(user)                       # raises Conflict if the name already exists
         return user
+
+    def _get(self, name: str) -> User:
+        user = self._repo.get(name)
+        if user is None:
+            raise NotFound("User not found.")
+        return user
+
+    def _ensure_other_admin(self, user: User) -> None:
+        if user.is_admin and sum(u.is_admin for u in self._repo.list_all()) == 1:
+            raise Conflict("The last administrator cannot be removed.")
+
+    def update(self, name: str, role: str | None = None,
+               password: str | None = None) -> User:
+        user = self._get(name)
+        new_role = validate_role(role) if role else user.role
+        if new_role != user.role:
+            self._ensure_other_admin(user)
+        salt, password_hash = user.salt, user.password_hash
+        if password:
+            changed = User.create(user.username, password, new_role)
+            salt, password_hash = changed.salt, changed.password_hash
+        updated = User(user.username, new_role, salt, password_hash)
+        self._repo.update(updated)
+        return updated
+
+    def delete(self, name: str, current_username: str) -> None:
+        user = self._get(name)
+        if user.username.lower() == current_username.lower():
+            raise Conflict("You cannot delete your own user.")
+        self._ensure_other_admin(user)
+        self._repo.delete(user.username)
 
     def list_all(self) -> list[User]:
         return self._repo.list_all()

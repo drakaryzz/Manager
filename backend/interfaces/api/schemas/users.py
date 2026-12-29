@@ -2,7 +2,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-Role = Literal["admin", "user"]
+Role = Literal["admin", "user", "technician", "accountant"]
 
 
 class LoginRequest(BaseModel):
@@ -25,3 +25,8 @@ class TokenOut(BaseModel):
     access_token: str
     token_type: str = "bearer"
     user: UserOut
+
+
+class UserUpdate(BaseModel):
+    role: Role | None = None
+    password: str | None = Field(default=None, max_length=128)
