@@ -1,4 +1,5 @@
 # Manager
+[Leer en Español](README.es.md)
 
 Business management application written in **Python** with **FastAPI** on the backend and **React** on the frontend.
 

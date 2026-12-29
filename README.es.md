@@ -1,5 +1,7 @@
 # Manager
 
+[Read in English](README.md)
+
 Aplicación de gestión para empresas, escrita en **Python** con **FastAPI** en el backend y **React** en el frontend.
 
 El proyecto nace como una app web para un taller: registra y gestiona los equipos eléctricos y mecánicos que entran a reparación. A futuro evolucionará hacia una herramienta de gestión para empresas e instituciones pequeñas, similar a Odoo pero más sencilla: contabilidad, registros, tareas, actividades, programas y planes de trabajo.
