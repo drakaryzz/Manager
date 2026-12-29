@@ -93,6 +93,7 @@ export function fromApi(dto: DeviceDto): Equipment {
     intakeDate: dto.intake_date,
     ...(dto.delivery_date ? { deliveryDate: dto.delivery_date } : {}),
     initialCost: dto.initial_cost_price,
+    finalPrice: dto.final_price,
     status: dto.status,
     technicianId: dto.technician_id,
     dailyHours: hoursArrayToDailyHours(dto.hours_per_day),
@@ -195,6 +196,15 @@ export async function updateDevice(
       toUpdateApi(equipment),
     );
     return fromApi(data);
+  } catch (err) {
+    throw fromAxiosError(err);
+  }
+}
+
+// DELETE /devices/{device_id} -> 204 sin contenido
+export async function deleteDevice(id: string): Promise<void> {
+  try {
+    await http.delete(`/devices/${encodeURIComponent(id)}`);
   } catch (err) {
     throw fromAxiosError(err);
   }

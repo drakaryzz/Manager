@@ -1,7 +1,7 @@
 import type { EquipmentType, TypeComparisonStats } from "@/lib/statistics";
 import { Card } from "@/components/ui/Card";
 import { formatHours, formatMoney } from "./format";
-import { TYPE_COLORS } from "@/lib/TypeColors";
+import { TYPE_COLORS } from "@/lib/typeColors";
 
 interface TypeRevenueCardProps {
   byType: Record<EquipmentType, TypeComparisonStats>;

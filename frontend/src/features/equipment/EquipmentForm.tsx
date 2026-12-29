@@ -8,20 +8,21 @@ import { Modal } from "@/components/ui/Modal";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { X } from "lucide-react";
-import {
-  DAYS_OF_WEEK,
-  type DailyHours,
-  type DayOfWeek,
-  type Equipment,
-  type EquipmentStatus,
-  type MechanicalClassification,
-} from "@/types/equipment";
+import type { Equipment, EquipmentStatus } from "@/types/equipment";
 import type { Technician } from "@/types/technician.ts";
-import { calculateEquipmentPrice } from "@/lib/pricing";
 import { Select, type SelectOption } from "@/components/ui/Select";
 import { STATUS_CONFIG } from "./equipmentStatus";
-import { extractEquipmentIdSuffix, getTodayISO } from "./equipmentUtils";
 import { getSpecialtyLabel } from "@/features/technicians/techniciansService";
+import {
+  buildCreateValues,
+  buildEditValues,
+  toEquipment,
+  type EquipmentFormValues,
+} from "./equipmentFormValues";
+import { EquipmentTypeToggle } from "./EquipmentTypeToggle";
+import { FieldError } from "./FieldError";
+import { DailyHoursFields } from "./DailyHoursFields";
+import { PricePreview } from "./PricePreview";
 
 interface EquipmentFormProps {
   isOpen: boolean;
@@ -33,36 +34,7 @@ interface EquipmentFormProps {
   onSubmitEquipment: (equipment: Equipment) => Promise<string | null>;
 }
 
-interface EquipmentFormValues {
-  type: "mechanical" | "electrical";
-  idSuffix: string;
-  intakeDate: string;
-  deliveryDate: string;
-  initialCost: number;
-  classification: MechanicalClassification;
-  hourlyPowerConsumption: number;
-  technicianId: string;
-  status: EquipmentStatus;
-  dailyHours: DailyHours;
-}
-
-const MAX_DAILY_HOURS = 24;
 const ID_SUFFIX_LENGTH = 5;
-
-const DAY_LABELS: Record<DayOfWeek, string> = {
-  monday: "Lun",
-  tuesday: "Mar",
-  wednesday: "Mié",
-  thursday: "Jue",
-  friday: "Vie",
-  saturday: "Sáb",
-  sunday: "Dom",
-};
-
-const TYPE_OPTIONS = [
-  { value: "mechanical", label: "Mecánico" },
-  { value: "electrical", label: "Eléctrico" },
-] as const;
 
 const CLASSIFICATION_OPTIONS: SelectOption[] = [
   { value: "A", label: "A" },
@@ -82,78 +54,7 @@ const STATUS_SELECT_OPTIONS: SelectOption[] = STATUS_OPTIONS.map((status) => ({
   label: STATUS_CONFIG[status].label,
 }));
 
-const EMPTY_HOURS: DailyHours = {
-  monday: 0,
-  tuesday: 0,
-  wednesday: 0,
-  thursday: 0,
-  friday: 0,
-  saturday: 0,
-  sunday: 0,
-};
-
 const ENTER_ANIMATION = "animate-field-in motion-reduce:animate-none";
-
-const LABEL_CLASS =
-  "block text-xs font-semibold text-slate-700 dark:text-slate-300";
-
-function inputClass(hasError: boolean): string {
-  return [
-    "w-full rounded-xl border px-3 py-2 text-sm",
-    "transition-colors duration-200",
-    "text-slate-900 dark:text-white",
-    "placeholder:text-slate-400 dark:placeholder:text-slate-500",
-    "focus:outline-none focus:ring-2",
-    hasError
-      ? "border-red-400 bg-white focus:border-red-500 focus:ring-red-500/30 dark:border-red-600 dark:bg-red-950/20 dark:focus:border-red-500 dark:focus:ring-red-500/40"
-      : "border-slate-300 bg-white focus:border-amber-500 focus:ring-amber-500/30 dark:border-teal-800 dark:bg-teal-900/40 dark:focus:border-amber-400 dark:focus:ring-amber-400/40",
-  ].join(" ");
-}
-
-function FieldError({ message }: { message?: string }) {
-  if (!message) return null;
-  return <p className="text-xs text-red-600 dark:text-red-400">{message}</p>;
-}
-
-function buildCreateValues(
-  suggestedId: string,
-  technicianId: string,
-): EquipmentFormValues {
-  return {
-    type: "mechanical",
-    idSuffix: extractEquipmentIdSuffix(suggestedId),
-    intakeDate: getTodayISO(),
-    deliveryDate: "",
-    initialCost: 0,
-    classification: "A",
-    hourlyPowerConsumption: 1,
-    technicianId,
-    status: "under_review",
-    dailyHours: { ...EMPTY_HOURS },
-  };
-}
-
-function buildEditValues(item: Equipment): EquipmentFormValues {
-  const suffix = extractEquipmentIdSuffix(item.id);
-  return {
-    type: item.type,
-    idSuffix: suffix || item.id,
-    intakeDate: item.intakeDate,
-    deliveryDate: item.deliveryDate ?? "",
-    initialCost: item.initialCost,
-    classification: item.type === "mechanical" ? item.classification : "A",
-    hourlyPowerConsumption:
-      item.type === "electrical" ? item.hourlyPowerConsumption : 1,
-    technicianId: item.technicianId,
-    status: item.status,
-    dailyHours: { ...item.dailyHours },
-  };
-}
-
-function toNumber(value: unknown): number {
-  const n = Number(value);
-  return Number.isFinite(n) ? n : 0;
-}
 
 export function EquipmentForm(props: EquipmentFormProps) {
   if (!props.isOpen) return null;
@@ -209,87 +110,13 @@ function EquipmentFormDialog({
 
   const prefixToShow = isEditing ? editPrefix : createPrefix;
 
-  const previewHours = { ...EMPTY_HOURS };
-  for (const day of DAYS_OF_WEEK) {
-    previewHours[day] = toNumber(values.dailyHours?.[day]);
-  }
-  const previewConsumption = toNumber(values.hourlyPowerConsumption);
-
-  const previewEquipment: Equipment =
-    values.type === "mechanical"
-      ? {
-          id: "",
-          type: "mechanical",
-          classification: values.classification,
-          intakeDate: "",
-          initialCost: toNumber(values.initialCost),
-          status: "under_review",
-          technicianId: "",
-          dailyHours: previewHours,
-        }
-      : {
-          id: "",
-          type: "electrical",
-          hourlyPowerConsumption: previewConsumption,
-          intakeDate: "",
-          initialCost: toNumber(values.initialCost),
-          status: "under_review",
-          technicianId: "",
-          dailyHours: previewHours,
-        };
-
-  const { totalHours, surcharge, finalPrice } = calculateEquipmentPrice(
-    previewEquipment,
-    hourlyRate,
-  );
-  const roundedHours = Number(totalHours.toFixed(2));
-  const surchargeLabel =
-    values.type === "mechanical"
-      ? `Recargo (5 % × ${roundedHours} h × $${hourlyRate})`
-      : `Recargo (6 % × ${roundedHours} h × ${previewConsumption} kW)`;
-
-  const hoursError = DAYS_OF_WEEK.map(
-    (day) => errors.dailyHours?.[day]?.message,
-  ).find(Boolean);
-
-  const validateDayHours = (value: number) => {
-    if (Number.isNaN(value)) return "Las horas de cada día son obligatorias.";
-    if (value < 0) return "Las horas no pueden ser negativas.";
-    if (value > MAX_DAILY_HOURS)
-      return `Un día no puede tener más de ${MAX_DAILY_HOURS} horas.`;
-    return true;
-  };
-
   const onValidSubmit = async (data: EquipmentFormValues) => {
     setServerError(null);
 
     const prefix = data.type === "electrical" ? "ELE" : "MEC";
+    const id = equipmentToEdit?.id ?? `${prefix}${data.idSuffix.trim()}`;
 
-    const base = {
-      id:
-        isEditing && equipmentToEdit
-          ? equipmentToEdit.id
-          : `${prefix}${data.idSuffix.trim()}`,
-      intakeDate: data.intakeDate,
-      ...(data.status === "delivered"
-        ? { deliveryDate: data.deliveryDate }
-        : {}),
-      initialCost: data.initialCost,
-      status: data.status,
-      technicianId: data.technicianId,
-      dailyHours: { ...data.dailyHours },
-    };
-
-    const newEquipment: Equipment =
-      data.type === "mechanical"
-        ? { ...base, type: "mechanical", classification: data.classification }
-        : {
-            ...base,
-            type: "electrical",
-            hourlyPowerConsumption: data.hourlyPowerConsumption,
-          };
-
-    const submitError = await onSubmitEquipment(newEquipment);
+    const submitError = await onSubmitEquipment(toEquipment(data, id));
     if (submitError) {
       setServerError(submitError);
       return;
@@ -335,39 +162,11 @@ function EquipmentFormDialog({
         noValidate
         className="space-y-4"
       >
-        <fieldset>
-          <legend className={`${LABEL_CLASS} mb-1`}>Tipo de equipo</legend>
-          <div className="relative grid grid-cols-2 rounded-xl border border-slate-300 bg-slate-100 p-1 dark:border-teal-800 dark:bg-teal-900/40">
-            <span
-              aria-hidden="true"
-              style={{
-                width: "calc((100% - 0.5rem) / 2)",
-                transform:
-                  values.type === "electrical"
-                    ? "translateX(100%)"
-                    : "translateX(0)",
-              }}
-              className="absolute inset-y-1 left-1 rounded-lg bg-amber-500 shadow-sm transition-transform duration-300 ease-out motion-reduce:transition-none"
-            />
-            {TYPE_OPTIONS.map((option) => (
-              <label
-                key={option.value}
-                className="relative z-10 cursor-pointer"
-              >
-                <input
-                  type="radio"
-                  value={option.value}
-                  {...register("type")}
-                  disabled={isEditing}
-                  className="peer sr-only"
-                />
-                <span className="block rounded-lg px-3 py-2 text-center text-sm font-semibold text-slate-600 transition-colors duration-300 peer-checked:text-slate-950 peer-focus-visible:ring-2 peer-focus-visible:ring-amber-500/50 dark:text-slate-300 dark:peer-checked:text-slate-950">
-                  {option.label}
-                </span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
+        <EquipmentTypeToggle
+          value={values.type}
+          disabled={isEditing}
+          register={register}
+        />
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Input
@@ -546,59 +345,9 @@ function EquipmentFormDialog({
           )}
         </div>
 
-        <fieldset>
-          <legend className={`${LABEL_CLASS} mb-1`}>Horas por día</legend>
-          <div className="grid grid-cols-4 gap-2 sm:grid-cols-7">
-            {DAYS_OF_WEEK.map((day) => (
-              <div key={day} className="space-y-1 text-center">
-                <label
-                  htmlFor={`equipment-hours-${day}`}
-                  className="block text-xs font-medium text-slate-500 dark:text-slate-400"
-                >
-                  {DAY_LABELS[day]}
-                </label>
-                <input
-                  id={`equipment-hours-${day}`}
-                  type="number"
-                  min={0}
-                  max={MAX_DAILY_HOURS}
-                  step="0.5"
-                  aria-invalid={!!errors.dailyHours?.[day]}
-                  {...register(`dailyHours.${day}` as const, {
-                    valueAsNumber: true,
-                    validate: validateDayHours,
-                  })}
-                  className={`${inputClass(!!errors.dailyHours?.[day])} text-center`}
-                />
-              </div>
-            ))}
-          </div>
-          <div className="mt-1">
-            <FieldError message={hoursError} />
-          </div>
-        </fieldset>
+        <DailyHoursFields register={register} errors={errors.dailyHours} />
 
-        <div className="space-y-1.5 rounded-xl bg-slate-100 px-4 py-3.5 text-sm text-slate-700 transition-colors duration-300 dark:bg-teal-900/60 dark:text-slate-200">
-          <div className="flex items-center justify-between">
-            <span>Horas totales</span>
-            <span>{roundedHours} h</span>
-          </div>
-          <div className="flex items-center justify-between">
-            <span>Costo inicial</span>
-            <span>${toNumber(values.initialCost).toFixed(2)}</span>
-          </div>
-          <div
-            key={values.type}
-            className={`flex items-center justify-between ${ENTER_ANIMATION}`}
-          >
-            <span>{surchargeLabel}</span>
-            <span>+ ${surcharge.toFixed(2)}</span>
-          </div>
-          <div className="flex items-center justify-between border-t border-slate-200 pt-1.5 dark:border-teal-800">
-            <span>Precio final</span>
-            <span>${finalPrice.toFixed(2)}</span>
-          </div>
-        </div>
+        <PricePreview values={values} hourlyRate={hourlyRate} />
 
         <div className="flex items-center justify-end gap-2.5 border-t border-slate-100 pt-4 dark:border-teal-900/50">
           <Button variant="secondary" onClick={onClose}>

@@ -1,7 +1,7 @@
 import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
-import { Power, Trash2 } from "lucide-react";
+import { Pencil, Power, Trash2 } from "lucide-react";
 import type { Technician } from "@/types/technician.ts";
 import { SortableHeader } from "@/components/ui/SortableHeader";
 import type { SortState } from "@/lib/tableSort";
@@ -12,7 +12,8 @@ export type TechnicianSortColumn = "id" | "hours" | "status";
 interface TechnicianTableProps {
   technicians: Technician[];
   assignedCounts: Record<string, number>;
-  onToggleActive: (id: string) => void;
+  onToggleActive: (technician: Technician) => void;
+  onEdit: (id: string) => void;
   onDelete: (id: string) => void;
   sort: SortState<TechnicianSortColumn>;
   onSort: (column: TechnicianSortColumn) => void;
@@ -23,6 +24,9 @@ const COLUMN_COUNT = 7;
 export function TechnicianTable({
   technicians,
   assignedCounts,
+  onToggleActive,
+  onEdit,
+  onDelete,
   sort,
   onSort,
 }: TechnicianTableProps) {
@@ -133,13 +137,20 @@ export function TechnicianTable({
                       <Button
                         variant="secondary"
                         size="sm"
-                        // TODO(backend): habilitar cuando exista el endpoint
-                        aria-disabled
-                        title="Aún no disponible"
+                        onClick={() => onEdit(technician.id)}
+                        aria-label={`Editar ${fullName}`}
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                        <span>Editar</span>
+                      </Button>
+
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => onToggleActive(technician)}
                         aria-label={`${
                           technician.active ? "Deshabilitar" : "Habilitar"
-                        } ${fullName} (aún no disponible)`}
-                        className="aria-disabled:hover:bg-white dark:aria-disabled:hover:bg-teal-900/60"
+                        } ${fullName}`}
                       >
                         <Power className="h-3.5 w-3.5" />
                         <span>
@@ -150,11 +161,15 @@ export function TechnicianTable({
                       <Button
                         variant="danger"
                         size="sm"
-                        // TODO(backend): habilitar cuando exista el endpoint
-                        aria-disabled
-                        title="Aún no disponible"
-                        aria-label={`Eliminar ${fullName} (aún no disponible)`}
-                        className="aria-disabled:hover:bg-red-50 dark:aria-disabled:hover:bg-red-950/40"
+                        onClick={() => onDelete(technician.id)}
+                        aria-disabled={assignedCount > 0}
+                        title={
+                          assignedCount > 0
+                            ? "Tiene equipos asignados"
+                            : undefined
+                        }
+                        aria-label={`Eliminar ${fullName}`}
+                        className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                         <span>Eliminar</span>

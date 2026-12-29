@@ -19,6 +19,7 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useEquipment } from "@/features/equipment/useEquipment";
 import { applySort, useTableSort, type SortState } from "@/lib/tableSort";
 import { getSpecialtyLabel } from "@/features/technicians/techniciansService";
+import type { Technician } from "@/types/technician.ts";
 
 type PendingAction = { type: "delete"; id: string } | null;
 
@@ -44,6 +45,7 @@ export function TechniciansPage() {
     error,
     refetch,
     createTechnician,
+    updateTechnician,
     toggleTechnicianActive,
     deleteTechnician,
   } = useTechnicians();
@@ -59,6 +61,8 @@ export function TechniciansPage() {
   }, [equipment]);
 
   const [isFormOpen, setIsFormOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [specialtyFilter, setSpecialtyFilter] = useState("");
   const [pendingAction, setPendingAction] = useState<PendingAction>(null);
@@ -121,9 +125,35 @@ export function TechniciansPage() {
     setPendingAction({ type: "delete", id });
   };
 
-  const handleConfirm = () => {
-    if (pendingAction?.type === "delete") deleteTechnician(pendingAction.id);
+  const handleConfirm = async () => {
+    const action = pendingAction;
     setPendingAction(null);
+    if (action?.type !== "delete") return;
+
+    setActionError(null);
+    setActionError(await deleteTechnician(action.id));
+  };
+
+  const handleToggleActive = async (technician: Technician) => {
+    setActionError(null);
+    setActionError(await toggleTechnicianActive(technician));
+  };
+
+  const technicianToEdit = technicians.find((t) => t.id === editingId) ?? null;
+
+  const openCreateForm = () => {
+    setEditingId(null);
+    setIsFormOpen(true);
+  };
+
+  const openEditForm = (id: string) => {
+    setEditingId(id);
+    setIsFormOpen(true);
+  };
+
+  const closeForm = () => {
+    setIsFormOpen(false);
+    setEditingId(null);
   };
 
   const technicianToDelete =
@@ -138,7 +168,7 @@ export function TechniciansPage() {
           title="Técnicos"
           description="Técnicos registrados en el taller"
           action={
-            <Button onClick={() => setIsFormOpen(true)}>
+            <Button onClick={openCreateForm}>
               <UserPlus className="h-4 w-4" />
               <span>Crear técnico</span>
             </Button>
@@ -154,6 +184,25 @@ export function TechniciansPage() {
             }
           >
             {error}
+          </Alert>
+        )}
+
+        {actionError && (
+          <Alert
+            action={
+              <Button
+                variant="danger"
+                size="sm"
+                onClick={() => {
+                  setActionError(null);
+                  refetch();
+                }}
+              >
+                Actualizar lista
+              </Button>
+            }
+          >
+            {actionError}
           </Alert>
         )}
 
@@ -214,7 +263,8 @@ export function TechniciansPage() {
             <TechnicianTable
               technicians={pageItems}
               assignedCounts={assignedCounts}
-              onToggleActive={toggleTechnicianActive}
+              onToggleActive={handleToggleActive}
+              onEdit={openEditForm}
               onDelete={handleDelete}
               sort={sort}
               onSort={cycle}
@@ -226,8 +276,11 @@ export function TechniciansPage() {
 
       <TechnicianForm
         isOpen={isFormOpen}
-        onClose={() => setIsFormOpen(false)}
-        onSubmitTechnician={createTechnician}
+        technicianToEdit={technicianToEdit}
+        onClose={closeForm}
+        onSubmitTechnician={
+          technicianToEdit ? updateTechnician : createTechnician
+        }
       />
 
       <ConfirmDialog

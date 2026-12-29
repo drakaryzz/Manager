@@ -39,6 +39,7 @@ export function EquipmentTable({
   sort,
   onSort,
   onEdit,
+  onDelete,
 }: EquipmentTableProps) {
   // Búsqueda rápida del nombre del técnico por su ID
   const technicianNames = new Map(
@@ -141,7 +142,7 @@ export function EquipmentTable({
                     {totalHours} h
                   </td>
                   <td className="px-4 py-3.5 font-semibold text-slate-900 dark:text-white">
-                    ${finalPrice.toFixed(2)}
+                    ${(item.finalPrice ?? finalPrice).toFixed(2)}
                   </td>
                   <td className="px-4 py-3.5">
                     <Badge className={status.className}>{status.label}</Badge>
@@ -161,11 +162,8 @@ export function EquipmentTable({
                       <Button
                         variant="danger"
                         size="sm"
-                        // TODO(backend): habilitar cuando exista DELETE /devices/{id}
-                        aria-disabled
-                        title="Aún no disponible"
-                        aria-label={`Eliminar equipo ${item.id} (aún no disponible)`}
-                        className="aria-disabled:hover:bg-red-50 dark:aria-disabled:hover:bg-red-950/40"
+                        onClick={() => onDelete(item.id)}
+                        aria-label={`Eliminar equipo ${item.id}`}
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                         <span>Eliminar</span>

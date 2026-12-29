@@ -1,10 +1,7 @@
 import { Card } from "@/components/ui/Card";
 import type { Equipment } from "@/types/equipment";
 import { calculateEquipmentPrice } from "@/lib/pricing";
-import {
-  calculateTotalRevenue,
-  calculateTypeComparison,
-} from "@/lib/statistics";
+import { calculateTypeComparison } from "@/lib/statistics";
 import { STATUS_CONFIG, STATUS_ORDER } from "./equipmentStatus";
 import { TYPE_COLORS } from "@/lib/typeColors";
 
@@ -27,7 +24,13 @@ export function EquipmentSummary({
   hourlyRate,
 }: EquipmentSummaryProps) {
   const totalCount = equipment.length;
-  const totalRevenue = calculateTotalRevenue(equipment, hourlyRate);
+  // Precio del backend; el cálculo local queda solo como respaldo
+  const getPrice = (item: Equipment) =>
+    item.finalPrice ?? calculateEquipmentPrice(item, hourlyRate).finalPrice;
+  const sumPrices = (items: Equipment[]) =>
+    items.reduce((sum, item) => sum + getPrice(item), 0);
+
+  const totalRevenue = sumPrices(equipment);
   const byType = calculateTypeComparison(equipment, hourlyRate);
   const averagePrice = totalCount > 0 ? totalRevenue / totalCount : 0;
 
@@ -40,7 +43,7 @@ export function EquipmentSummary({
   // Equipo con el precio final más alto
   let highest: { id: string; price: number } | null = null;
   for (const item of equipment) {
-    const { finalPrice } = calculateEquipmentPrice(item, hourlyRate);
+    const finalPrice = getPrice(item);
     if (
       Number.isFinite(finalPrice) &&
       (!highest || finalPrice > highest.price)
@@ -58,12 +61,14 @@ export function EquipmentSummary({
       label: "Mecánicos",
       barClassName: TYPE_COLORS.mechanical.bg,
       stats: byType.mechanical,
+      revenue: sumPrices(equipment.filter((e) => e.type === "mechanical")),
     },
     {
       key: "electrical",
       label: "Eléctricos",
       barClassName: TYPE_COLORS.electrical.bg,
       stats: byType.electrical,
+      revenue: sumPrices(equipment.filter((e) => e.type === "electrical")),
     },
   ] as const;
 
@@ -142,17 +147,15 @@ export function EquipmentSummary({
           Ingresos por tipo de equipo
         </p>
 
-        {typeRows.map(({ key, label, barClassName, stats }) => {
-          const percent = getPercent(stats.totalRevenue);
+        {typeRows.map(({ key, label, barClassName, stats, revenue }) => {
+          const percent = getPercent(revenue);
           return (
             <div key={key}>
               <div className="mb-1 flex items-center justify-between text-sm text-slate-700 dark:text-slate-200">
                 <span>
                   {label} · {formatEquipmentCount(stats.count)} · {percent} %
                 </span>
-                <span className="font-semibold">
-                  ${stats.totalRevenue.toFixed(2)}
-                </span>
+                <span className="font-semibold">${revenue.toFixed(2)}</span>
               </div>
               <div className="h-2 rounded-full bg-slate-200 dark:bg-teal-900/60">
                 <div

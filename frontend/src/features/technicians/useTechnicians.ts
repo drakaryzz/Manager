@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Technician } from "@/types/technician.ts";
-import { createTechnicianRequest, listTechnicians } from "./techniciansService";
+import {
+  createTechnicianRequest,
+  deleteTechnicianRequest,
+  listTechnicians,
+  updateTechnicianRequest,
+} from "./techniciansService";
 
 export function useTechnicians() {
   const [technicians, setTechnicians] = useState<Technician[]>([]);
@@ -55,21 +60,43 @@ export function useTechnicians() {
     [],
   );
 
-  // TODO(backend): cuando exista endpoint de activar/desactivar,
-  // reemplazar la mutación local por la llamada correspondiente.
-  const toggleTechnicianActive = useCallback((id: string) => {
-    setTechnicians((prev) =>
-      prev.map((tech) =>
-        tech.id === id ? { ...tech, active: !tech.active } : tech,
-      ),
-    );
-  }, []);
+  const updateTechnician = useCallback(
+    async (updated: Technician): Promise<string | null> => {
+      try {
+        const saved = await updateTechnicianRequest(updated);
+        setTechnicians((prev) =>
+          prev.map((tech) => (tech.id === saved.id ? saved : tech)),
+        );
+        return null;
+      } catch (err) {
+        return err instanceof Error
+          ? err.message
+          : "No se pudo actualizar el técnico.";
+      }
+    },
+    [],
+  );
 
-  // TODO(backend): cuando exista DELETE /technicians/{id},
-  // reemplazar la mutación local por la llamada correspondiente.
-  const deleteTechnician = useCallback((id: string) => {
-    setTechnicians((prev) => prev.filter((tech) => tech.id !== id));
-  }, []);
+  const toggleTechnicianActive = useCallback(
+    (technician: Technician) =>
+      updateTechnician({ ...technician, active: !technician.active }),
+    [updateTechnician],
+  );
+
+  const deleteTechnician = useCallback(
+    async (id: string): Promise<string | null> => {
+      try {
+        await deleteTechnicianRequest(id);
+        setTechnicians((prev) => prev.filter((tech) => tech.id !== id));
+        return null;
+      } catch (err) {
+        return err instanceof Error
+          ? err.message
+          : "No se pudo eliminar el técnico.";
+      }
+    },
+    [],
+  );
 
   return {
     technicians,
@@ -77,6 +104,7 @@ export function useTechnicians() {
     error,
     refetch,
     createTechnician,
+    updateTechnician,
     toggleTechnicianActive,
     deleteTechnician,
   };

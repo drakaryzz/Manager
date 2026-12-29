@@ -53,6 +53,7 @@ export function EquipmentPage({ hourlyRate }: EquipmentPageProps) {
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [pendingAction, setPendingAction] = useState<PendingAction>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
@@ -74,7 +75,10 @@ export function EquipmentPage({ hourlyRate }: EquipmentPageProps) {
         item,
         hourlyRate,
       );
-      map.set(item.id, { totalHours, finalPrice });
+      map.set(item.id, {
+        totalHours,
+        finalPrice: item.finalPrice ?? finalPrice,
+      });
     }
     return map;
   }, [equipment, hourlyRate]);
@@ -161,9 +165,13 @@ export function EquipmentPage({ hourlyRate }: EquipmentPageProps) {
     return createEquipment(item);
   };
 
-  const handleConfirm = () => {
-    if (pendingAction?.type === "delete") deleteEquipment(pendingAction.id);
+  const handleConfirm = async () => {
+    const action = pendingAction;
     setPendingAction(null);
+    if (action?.type !== "delete") return;
+
+    setDeleteError(null);
+    setDeleteError(await deleteEquipment(action.id));
   };
 
   return (
@@ -189,6 +197,25 @@ export function EquipmentPage({ hourlyRate }: EquipmentPageProps) {
             }
           >
             {error}
+          </Alert>
+        )}
+
+        {deleteError && (
+          <Alert
+            action={
+              <Button
+                variant="danger"
+                size="sm"
+                onClick={() => {
+                  setDeleteError(null);
+                  refetch();
+                }}
+              >
+                Actualizar lista
+              </Button>
+            }
+          >
+            {deleteError}
           </Alert>
         )}
 

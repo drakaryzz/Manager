@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Equipment, EquipmentStatus } from "@/types/equipment";
 import {
   createDevice,
+  deleteDevice,
   listDevices,
   patchDeviceStatus,
   updateDevice,
@@ -76,6 +77,10 @@ export function useEquipment() {
         );
 
         const savedBase = await updateDevice(updated.id, updated);
+        // Los datos generales ya quedaron guardados, aunque luego falle el estado
+        setEquipment((prev) =>
+          prev.map((item) => (item.id === savedBase.id ? savedBase : item)),
+        );
 
         const statusOrDateChanged =
           !current ||
@@ -125,10 +130,20 @@ export function useEquipment() {
     [],
   );
 
-  // TODO(backend): reemplazar por DELETE /devices/{id} cuando exista.
-  const deleteEquipment = useCallback((id: string) => {
-    setEquipment((prev) => prev.filter((item) => item.id !== id));
-  }, []);
+  const deleteEquipment = useCallback(
+    async (id: string): Promise<string | null> => {
+      try {
+        await deleteDevice(id);
+        setEquipment((prev) => prev.filter((item) => item.id !== id));
+        return null;
+      } catch (err) {
+        return err instanceof Error
+          ? err.message
+          : "No se pudo eliminar el equipo.";
+      }
+    },
+    [],
+  );
 
   return {
     equipment,

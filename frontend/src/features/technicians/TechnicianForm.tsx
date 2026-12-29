@@ -12,6 +12,7 @@ import { SPECIALTY_OPTIONS } from "./techniciansService";
 
 interface TechnicianFormProps {
   isOpen: boolean;
+  technicianToEdit: Technician | null;
   onClose: () => void;
   onSubmitTechnician: (technician: Technician) => Promise<string | null>;
 }
@@ -35,12 +36,21 @@ const DEFAULT_VALUES: TechnicianFormValues = {
 };
 
 const MAX_WEEKLY_HOURS = 168;
+
+function buildValues(technician: Technician | null): TechnicianFormValues {
+  if (!technician) return DEFAULT_VALUES;
+  const { id, ...rest } = technician;
+  return { ...rest, idSuffix: id.replace(/^TEC/i, "") };
+}
+
 export function TechnicianForm({
   isOpen,
+  technicianToEdit,
   onClose,
   onSubmitTechnician,
 }: TechnicianFormProps) {
   const [serverError, setServerError] = useState<string | null>(null);
+  const isEditing = technicianToEdit !== null;
 
   const {
     register,
@@ -61,18 +71,18 @@ export function TechnicianForm({
 
   useEffect(() => {
     if (isOpen) {
-      reset(DEFAULT_VALUES);
+      reset(buildValues(technicianToEdit));
       setServerError(null);
     }
-  }, [isOpen, reset]);
+  }, [isOpen, technicianToEdit, reset]);
 
   const onValidSubmit = async (data: TechnicianFormValues) => {
     setServerError(null);
 
     // TODO(ID-BACKEND): Discusión pendiente con el backend sobre el ID.
     // Se construye como TEC00001 (3 letras + 5 dígitos).
-    const newTechnician: Technician = {
-      id: `TEC${data.idSuffix.trim()}`,
+    const technician: Technician = {
+      id: technicianToEdit?.id ?? `TEC${data.idSuffix.trim()}`,
       name: data.name.trim(),
       lastName: data.lastName.trim(),
       specialty: data.specialty.trim(),
@@ -80,7 +90,7 @@ export function TechnicianForm({
       active: data.active,
     };
 
-    const submitError = await onSubmitTechnician(newTechnician);
+    const submitError = await onSubmitTechnician(technician);
     if (submitError) {
       setServerError(submitError);
       return;
@@ -103,10 +113,12 @@ export function TechnicianForm({
             id="technician-form-title"
             className="text-lg font-bold text-slate-900 dark:text-white"
           >
-            Nuevo técnico
+            {isEditing ? "Editar técnico" : "Nuevo técnico"}
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Crear un registro de técnico
+            {isEditing
+              ? "Actualizar los datos del técnico"
+              : "Crear un registro de técnico"}
           </p>
         </div>
         <IconButton
@@ -135,10 +147,12 @@ export function TechnicianForm({
             placeholder="00001"
             autoComplete="off"
             maxLength={5}
+            readOnly={isEditing}
+            className="read-only:cursor-not-allowed read-only:opacity-60"
             error={errors.idSuffix?.message}
             {...register("idSuffix", {
-              required: "El ID es obligatorio.",
               validate: (value) => {
+                if (isEditing) return true;
                 const trimmed = value.trim();
                 if (!trimmed) return "El ID no puede estar vacío.";
                 if (!/^\d{5}$/.test(trimmed))
@@ -256,9 +270,9 @@ export function TechnicianForm({
             type="submit"
             variant="submit"
             isLoading={isSubmitting}
-            loadingText="Creando..."
+            loadingText="Guardando..."
           >
-            Crear
+            {isEditing ? "Guardar cambios" : "Crear"}
           </Button>
         </div>
       </form>
