@@ -3,12 +3,13 @@ import { Controller, useForm } from "react-hook-form";
 import { X } from "lucide-react";
 import type { Technician } from "@/types/technician.ts";
 import { createPortal } from "react-dom";
-import { Select, type SelectOption } from "@/components/ui/Select";
+import { Select } from "@/components/ui/Select";
+import { SPECIALTY_OPTIONS } from "./techniciansService";
 
 interface TechnicianFormProps {
   isOpen: boolean;
   onClose: () => void;
-  onSubmitTechnician: (technician: Technician) => string | null;
+  onSubmitTechnician: (technician: Technician) => Promise<string | null>;
 }
 
 interface TechnicianFormValues {
@@ -28,12 +29,6 @@ const DEFAULT_VALUES: TechnicianFormValues = {
   maxWeeklyHours: 40,
   active: true,
 };
-
-const SPECIALTY_OPTIONS: SelectOption[] = [
-  { value: "Mecánica", label: "Mecánica" },
-  { value: "Eléctrica", label: "Eléctrica" },
-  { value: "General", label: "General" },
-];
 
 const MAX_WEEKLY_HOURS = 168;
 const FOCUSABLE_SELECTOR =
@@ -146,8 +141,10 @@ export function TechnicianForm({
   const onValidSubmit = async (data: TechnicianFormValues) => {
     setServerError(null);
 
+    // TODO(ID-BACKEND): Discusión pendiente con el backend sobre el ID.
+    // Se construye como TEC00001 (3 letras + 5 dígitos).
     const newTechnician: Technician = {
-      id: `TEC-${data.idSuffix.trim()}`,
+      id: `TEC${data.idSuffix.trim()}`,
       name: data.name.trim(),
       lastName: data.lastName.trim(),
       specialty: data.specialty.trim(),
@@ -155,7 +152,7 @@ export function TechnicianForm({
       active: data.active,
     };
 
-    const submitError = onSubmitTechnician(newTechnician);
+    const submitError = await onSubmitTechnician(newTechnician);
     if (submitError) {
       setServerError(submitError);
       return;
@@ -183,7 +180,7 @@ export function TechnicianForm({
               Nuevo técnico
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Crear un registro de técnico para pruebas locales
+              Crear un registro de técnico
             </p>
           </div>
           <button
@@ -232,15 +229,15 @@ export function TechnicianForm({
                   aria-hidden="true"
                   className="inline-flex select-none items-center border-r border-slate-200 bg-slate-50 px-3 font-mono text-xs font-semibold text-slate-500 dark:border-teal-800 dark:bg-teal-900/60 dark:text-slate-400"
                 >
-                  TEC-
+                  TEC
                 </span>
                 <input
                   id="technician-id"
                   type="text"
                   inputMode="numeric"
-                  placeholder="004"
+                  placeholder="00001"
                   autoComplete="off"
-                  maxLength={10}
+                  maxLength={5}
                   aria-invalid={!!errors.idSuffix}
                   aria-describedby={
                     errors.idSuffix ? "technician-id-error" : undefined
@@ -250,10 +247,8 @@ export function TechnicianForm({
                     validate: (value) => {
                       const trimmed = value.trim();
                       if (!trimmed) return "El ID no puede estar vacío.";
-                      if (!/^\d+$/.test(trimmed))
-                        return "El ID solo puede contener números después de TEC-.";
-                      if (trimmed.length > 10)
-                        return "El ID puede tener como máximo 10 dígitos.";
+                      if (!/^\d{5}$/.test(trimmed))
+                        return "El ID debe tener exactamente 5 números (ej. 00001).";
                       return true;
                     },
                   })}

@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { Plus, RotateCcw } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Plus } from "lucide-react";
 import { EquipmentFilters } from "@/features/equipment/EquipmentFilters";
 import { EquipmentForm } from "@/features/equipment/EquipmentForm";
 import { EquipmentSummary } from "@/features/equipment/EquipmentSummary";
@@ -23,10 +23,8 @@ interface EquipmentPageProps {
   hourlyRate: number;
 }
 
-// Acción que está esperando confirmación del usuario
-type PendingAction = { type: "delete"; id: string } | { type: "reset" } | null;
+type PendingAction = { type: "delete"; id: string } | null;
 
-// Normaliza texto para búsquedas: minúsculas y sin acentos
 function normalizeText(value: string): string {
   return value
     .toLowerCase()
@@ -37,10 +35,12 @@ function normalizeText(value: string): string {
 export function EquipmentPage({ hourlyRate }: EquipmentPageProps) {
   const {
     equipment,
+    loading,
+    error,
+    refetch,
     createEquipment,
     updateEquipment,
     deleteEquipment,
-    resetEquipment,
   } = useEquipment();
   const { technicians } = useTechnicians();
 
@@ -50,11 +50,9 @@ export function EquipmentPage({ hourlyRate }: EquipmentPageProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
-  const [technicianFilter, setTechnicianFilter] = useState("");
 
   const { sort, cycle } = useTableSort<EquipmentSortColumn>();
 
-  // Mapa id → nombre completo del técnico (para búsquedas)
   const technicianNameById = useMemo(() => {
     const map: Record<string, string> = {};
     for (const t of technicians) {
@@ -63,17 +61,6 @@ export function EquipmentPage({ hourlyRate }: EquipmentPageProps) {
     return map;
   }, [technicians]);
 
-  // Si el técnico filtrado ya no existe, limpia el filtro
-  useEffect(() => {
-    if (
-      technicianFilter &&
-      !technicians.some((t) => t.id === technicianFilter)
-    ) {
-      setTechnicianFilter("");
-    }
-  }, [technicians, technicianFilter]);
-
-  // Cache de totalHours/finalPrice por equipo para no recalcular en cada comparación
   const priceMap = useMemo(() => {
     const map = new Map<string, { totalHours: number; finalPrice: number }>();
     for (const item of equipment) {
@@ -92,8 +79,6 @@ export function EquipmentPage({ hourlyRate }: EquipmentPageProps) {
     const filtered = equipment.filter((item) => {
       const matchesType = !typeFilter || item.type === typeFilter;
       const matchesStatus = !statusFilter || item.status === statusFilter;
-      const matchesTechnician =
-        !technicianFilter || item.technicianId === technicianFilter;
 
       const technicianName = technicianNameById[item.technicianId] ?? "";
       const typeLabel = item.type === "mechanical" ? "Mecánico" : "Eléctrico";
@@ -104,7 +89,7 @@ export function EquipmentPage({ hourlyRate }: EquipmentPageProps) {
           `${item.id} ${technicianName} ${typeLabel} ${statusLabel}`,
         ).includes(query);
 
-      return matchesType && matchesStatus && matchesTechnician && matchesQuery;
+      return matchesType && matchesStatus && matchesQuery;
     });
 
     return applySort(filtered, sort, {
@@ -122,7 +107,6 @@ export function EquipmentPage({ hourlyRate }: EquipmentPageProps) {
     equipment,
     typeFilter,
     statusFilter,
-    technicianFilter,
     searchQuery,
     sort,
     priceMap,
@@ -130,16 +114,12 @@ export function EquipmentPage({ hourlyRate }: EquipmentPageProps) {
   ]);
 
   const hasActiveFilters =
-    searchQuery !== "" ||
-    typeFilter !== "" ||
-    statusFilter !== "" ||
-    technicianFilter !== "";
+    searchQuery !== "" || typeFilter !== "" || statusFilter !== "";
 
   const clearFilters = () => {
     setSearchQuery("");
     setTypeFilter("");
     setStatusFilter("");
-    setTechnicianFilter("");
   };
 
   const equipmentToEdit = editingId
@@ -161,18 +141,17 @@ export function EquipmentPage({ hourlyRate }: EquipmentPageProps) {
     setEditingId(null);
   };
 
-  // Devuelve un mensaje de error, o null si se guardó bien
-  const handleSubmitEquipment = (item: Equipment): string | null => {
+  const handleSubmitEquipment = async (
+    item: Equipment,
+  ): Promise<string | null> => {
     if (editingId) {
-      updateEquipment(item);
-      return null;
+      return updateEquipment(item);
     }
     return createEquipment(item);
   };
 
   const handleConfirm = () => {
     if (pendingAction?.type === "delete") deleteEquipment(pendingAction.id);
-    if (pendingAction?.type === "reset") resetEquipment();
     setPendingAction(null);
   };
 
@@ -192,15 +171,6 @@ export function EquipmentPage({ hourlyRate }: EquipmentPageProps) {
           <div className="flex items-center gap-2.5">
             <button
               type="button"
-              onClick={() => setPendingAction({ type: "reset" })}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 transition-colors duration-200 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-300 cursor-pointer dark:border-teal-800 dark:bg-teal-900/60 dark:text-slate-200 dark:hover:bg-teal-900 dark:focus:ring-teal-700"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              <span>Restablecer</span>
-            </button>
-
-            <button
-              type="button"
               onClick={openCreateForm}
               className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 px-4 py-2 text-sm font-semibold text-slate-950 transition-colors duration-200 hover:bg-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-500/50 cursor-pointer dark:focus:ring-amber-400/60"
             >
@@ -210,37 +180,56 @@ export function EquipmentPage({ hourlyRate }: EquipmentPageProps) {
           </div>
         </header>
 
+        {error && (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 transition-colors duration-200 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300"
+          >
+            <span>{error}</span>
+            <button
+              type="button"
+              onClick={refetch}
+              className="rounded-lg border border-red-300 bg-white px-2.5 py-1.5 text-xs font-medium text-red-700 transition-colors hover:bg-red-50 focus:outline-none focus:ring-2 focus:ring-red-300 cursor-pointer dark:border-red-800 dark:bg-red-950/60 dark:text-red-200 dark:hover:bg-red-950"
+            >
+              Reintentar
+            </button>
+          </div>
+        )}
+
         <EquipmentSummary equipment={equipment} hourlyRate={hourlyRate} />
 
         <EquipmentFilters
           typeFilter={typeFilter}
           statusFilter={statusFilter}
-          technicianFilter={technicianFilter}
           searchQuery={searchQuery}
-          technicians={technicians}
           shownCount={displayedEquipment.length}
           totalCount={equipment.length}
           onTypeChange={setTypeFilter}
           onStatusChange={setStatusFilter}
-          onTechnicianChange={setTechnicianFilter}
           onSearchChange={setSearchQuery}
           onClear={clearFilters}
         />
 
-        <EquipmentTable
-          equipment={displayedEquipment}
-          technicians={technicians}
-          hourlyRate={hourlyRate}
-          emptyMessage={
-            hasActiveFilters
-              ? "No hay equipos que coincidan con la búsqueda o los filtros actuales."
-              : "No hay equipos registrados."
-          }
-          sort={sort}
-          onSort={cycle}
-          onEdit={openEditForm}
-          onDelete={(id) => setPendingAction({ type: "delete", id })}
-        />
+        {loading ? (
+          <div className="rounded-2xl border border-slate-200 bg-white px-4 py-10 text-center text-sm text-slate-500 shadow-sm transition-colors duration-300 dark:border-teal-900 dark:bg-teal-950 dark:text-slate-400">
+            Cargando equipos…
+          </div>
+        ) : (
+          <EquipmentTable
+            equipment={displayedEquipment}
+            technicians={technicians}
+            hourlyRate={hourlyRate}
+            emptyMessage={
+              hasActiveFilters
+                ? "No hay equipos que coincidan con la búsqueda o los filtros actuales."
+                : "No hay equipos registrados."
+            }
+            sort={sort}
+            onSort={cycle}
+            onEdit={openEditForm}
+            onDelete={(id) => setPendingAction({ type: "delete", id })}
+          />
+        )}
       </div>
 
       <EquipmentForm
@@ -256,19 +245,9 @@ export function EquipmentPage({ hourlyRate }: EquipmentPageProps) {
       <ConfirmDialog
         isOpen={pendingAction !== null}
         variant="danger"
-        title={
-          pendingAction?.type === "reset"
-            ? "Restablecer equipos"
-            : "Eliminar equipo"
-        }
-        message={
-          pendingAction?.type === "reset"
-            ? "Se restablecerán los equipos iniciales y los cambios actuales se perderán."
-            : `¿Eliminar el equipo ${pendingAction?.type === "delete" ? pendingAction.id : ""}? Esta acción no se puede deshacer.`
-        }
-        confirmLabel={
-          pendingAction?.type === "reset" ? "Restablecer" : "Eliminar"
-        }
+        title="Eliminar equipo"
+        message={`¿Eliminar el equipo ${pendingAction?.type === "delete" ? pendingAction.id : ""}? Esta acción no se puede deshacer.`}
+        confirmLabel="Eliminar"
         onConfirm={handleConfirm}
         onCancel={() => setPendingAction(null)}
       />

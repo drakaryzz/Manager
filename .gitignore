@@ -13,3 +13,4 @@ __pycache__/
 DB/
 .secret_key
 .vscode/
+backend/.secret_key

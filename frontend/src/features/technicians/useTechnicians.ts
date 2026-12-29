@@ -1,122 +1,62 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Technician } from "@/types/technician.ts";
+import { createTechnicianRequest, listTechnicians } from "./techniciansService";
 
-const TECHNICIANS_STORAGE_KEY = "workshop_manager_technicians_v2";
-
-// Técnicos iniciales para probar el CRUD y el estado activo sin backend
-const INITIAL_TECHNICIANS: Technician[] = [
-  {
-    id: "TEC-001",
-    name: "Carlos",
-    lastName: "Mendoza",
-    specialty: "Mecánica",
-    active: true,
-    maxWeeklyHours: 40,
-  },
-  {
-    id: "TEC-002",
-    name: "Elena",
-    lastName: "Soto",
-    specialty: "Eléctrica",
-    active: true,
-    maxWeeklyHours: 40,
-  },
-  {
-    id: "TEC-003",
-    name: "Diego",
-    lastName: "Herrera",
-    specialty: "General",
-    active: false,
-    maxWeeklyHours: 35,
-  },
-];
-
-// Copia la lista para que los datos iniciales nunca se modifiquen por referencia
-function cloneTechnicians(list: Technician[]): Technician[] {
-  return list.map((t) => ({ ...t }));
-}
-
-// Comprueba que un dato guardado tenga la estructura de un técnico válido
-function isValidTechnician(value: unknown): value is Technician {
-  if (typeof value !== "object" || value === null) return false;
-  const t = value as Record<string, unknown>;
-  return (
-    typeof t.id === "string" &&
-    t.id.trim().length > 0 &&
-    typeof t.name === "string" &&
-    typeof t.lastName === "string" &&
-    typeof t.specialty === "string" &&
-    typeof t.active === "boolean" &&
-    typeof t.maxWeeklyHours === "number" &&
-    Number.isFinite(t.maxWeeklyHours) &&
-    t.maxWeeklyHours > 0
-  );
-}
-
-// Lee los técnicos guardados; si no hay o están dañados, usa los iniciales
-function loadTechniciansFromStorage(): Technician[] {
-  try {
-    const raw = window.localStorage.getItem(TECHNICIANS_STORAGE_KEY);
-    if (!raw) return cloneTechnicians(INITIAL_TECHNICIANS);
-
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed) || !parsed.every(isValidTechnician)) {
-      return cloneTechnicians(INITIAL_TECHNICIANS);
-    }
-    return parsed;
-  } catch {
-    return cloneTechnicians(INITIAL_TECHNICIANS);
-  }
-}
-
-// Hook que gestiona el estado de los técnicos y su persistencia en localStorage
 export function useTechnicians() {
-  const [technicians, setTechnicians] = useState<Technician[]>(() =>
-    loadTechniciansFromStorage(),
-  );
+  const [technicians, setTechnicians] = useState<Technician[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [reloadToken, setReloadToken] = useState(0);
 
-  // Guarda la lista cada vez que cambia
+  const refetch = useCallback(() => {
+    setReloadToken((prev) => prev + 1);
+  }, []);
+
   useEffect(() => {
-    try {
-      window.localStorage.setItem(
-        TECHNICIANS_STORAGE_KEY,
-        JSON.stringify(technicians),
-      );
-    } catch {
-      // localStorage puede fallar (cuota llena, modo privado, almacenamiento
-      // deshabilitado). El estado en memoria sigue funcionando.
-    }
-  }, [technicians]);
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
 
-  // Crea un técnico. Devuelve un mensaje de error, o null si todo salió bien
+    listTechnicians()
+      .then((list) => {
+        if (!cancelled) setTechnicians(list);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setError(
+            err instanceof Error
+              ? err.message
+              : "No se pudieron cargar los técnicos.",
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadToken]);
+
+  // Crea un técnico contra el backend. Devuelve mensaje de error o null.
   const createTechnician = useCallback(
-    (newTechnician: Technician): string | null => {
-      const cleanId = newTechnician.id.trim();
-      if (!cleanId) return "El ID no puede estar vacío.";
-
-      const isDuplicate = technicians.some(
-        (tech) => tech.id.toLowerCase() === cleanId.toLowerCase(),
-      );
-      if (isDuplicate) {
-        return `Ya existe un técnico con el ID "${cleanId}".`;
+    async (newTechnician: Technician): Promise<string | null> => {
+      try {
+        const created = await createTechnicianRequest(newTechnician);
+        setTechnicians((prev) => [...prev, created]);
+        return null;
+      } catch (err) {
+        return err instanceof Error
+          ? err.message
+          : "No se pudo crear el técnico.";
       }
-
-      setTechnicians((prev) => [
-        ...prev,
-        {
-          ...newTechnician,
-          id: cleanId,
-          name: newTechnician.name.trim(),
-          lastName: newTechnician.lastName.trim(),
-          specialty: newTechnician.specialty.trim(),
-        },
-      ]);
-      return null;
     },
-    [technicians],
+    [],
   );
 
-  // Alterna entre activo y deshabilitado
+  // TODO(backend): cuando exista endpoint de activar/desactivar,
+  // reemplazar la mutación local por la llamada correspondiente.
   const toggleTechnicianActive = useCallback((id: string) => {
     setTechnicians((prev) =>
       prev.map((tech) =>
@@ -125,21 +65,19 @@ export function useTechnicians() {
     );
   }, []);
 
-  // Elimina un técnico de la lista
+  // TODO(backend): cuando exista DELETE /technicians/{id},
+  // reemplazar la mutación local por la llamada correspondiente.
   const deleteTechnician = useCallback((id: string) => {
     setTechnicians((prev) => prev.filter((tech) => tech.id !== id));
   }, []);
 
-  // Vuelve a los técnicos iniciales
-  const resetTechnicians = useCallback(() => {
-    setTechnicians(cloneTechnicians(INITIAL_TECHNICIANS));
-  }, []);
-
   return {
     technicians,
+    loading,
+    error,
+    refetch,
     createTechnician,
     toggleTechnicianActive,
     deleteTechnician,
-    resetTechnicians,
   };
 }

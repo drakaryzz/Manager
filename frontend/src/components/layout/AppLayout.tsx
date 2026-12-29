@@ -3,6 +3,7 @@ import { Header } from "./Header";
 import { Sidebar } from "./Sidebar";
 import type { SectionId } from "@/types/navigation";
 import type { Workshop } from "@/types/workshop";
+
 interface AppLayoutProps {
   userName: string;
   avatarUrl?: string;
@@ -27,21 +28,24 @@ export function AppLayout({
   workshop,
 }: AppLayoutProps) {
   return (
-    <div className="flex min-h-screen flex-col bg-slate-100 animate-fade-in transition-colors duration-300 dark:bg-slate-950">
-      <Header
-        userName={userName}
-        avatarUrl={avatarUrl}
-        theme={theme}
-        onToggleTheme={onToggleTheme}
-        onLogout={onLogout}
-      />
-      <div className="flex flex-1">
+    <div className="flex h-screen flex-col overflow-hidden bg-slate-100 transition-colors duration-300 dark:bg-slate-950">
+      <div className="shrink-0">
+        <Header
+          userName={userName}
+          avatarUrl={avatarUrl}
+          theme={theme}
+          onToggleTheme={onToggleTheme}
+          onLogout={onLogout}
+        />
+      </div>
+
+      <div className="flex min-h-0 flex-1">
         <Sidebar
           workshop={workshop}
           activeSection={activeSection}
           onNavigate={onNavigate}
         />
-        <main className="flex-1">
+        <main className="min-w-0 flex-1 overflow-y-auto">
           <div key={activeSection} className="animate-fade-in">
             {children}
           </div>
