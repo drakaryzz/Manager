@@ -25,6 +25,8 @@ interface BaseEquipment {
   intakeDate: string;
   deliveryDate?: string;
   initialCost: number;
+  // Precio calculado y guardado por el backend
+  finalPrice?: number;
   status: EquipmentStatus;
   technicianId: string;
   dailyHours: DailyHours;

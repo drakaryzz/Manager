@@ -1,3 +1,8 @@
+import { Alert } from "@/components/ui/Alert";
+import { Button } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Boxes,
@@ -14,7 +19,7 @@ import { getSpecialtyLabel } from "@/features/technicians/techniciansService";
 import {
   SearchableSelect,
   type SearchableOption,
-} from "@/features/reports/SearchableSelect";
+} from "@/components/ui/SearchableSelect";
 import {
   buildReportData,
   exportReportElementToPDF,
@@ -49,11 +54,13 @@ export function ReportsPage() {
     equipment,
     loading: loadingEquipment,
     error: errorEquipment,
+    refetch: refetchEquipment,
   } = useEquipment();
   const {
     technicians,
     loading: loadingTechs,
     error: errorTechs,
+    refetch: refetchTechs,
   } = useTechnicians();
 
   const [techMode, setTechMode] = useState<ScopeMode>("all");
@@ -189,6 +196,11 @@ export function ReportsPage() {
   const loading = loadingEquipment || loadingTechs;
   const error = errorEquipment || errorTechs;
 
+  const retry = () => {
+    refetchEquipment();
+    refetchTechs();
+  };
+
   const handleExport = async () => {
     setExportError(null);
     setExporting(true);
@@ -197,7 +209,7 @@ export function ReportsPage() {
         if (!reportSheetRef.current) return;
         await exportReportElementToPDF(reportSheetRef.current);
       } else if (exportFormat === "excel") {
-        exportReportToExcel(effectiveReport);
+        await exportReportToExcel(effectiveReport);
       } else if (exportFormat === "csv") {
         exportReportToCSV(effectiveReport);
       } else {
@@ -269,234 +281,196 @@ export function ReportsPage() {
       `}</style>
 
       <div className="mx-auto max-w-7xl space-y-6">
-        <header>
-          <p className="text-xs font-bold uppercase tracking-widest text-teal-700 dark:text-teal-400">
-            Operaciones del taller
-          </p>
-          <h1 className="mt-1 text-3xl font-bold text-slate-900 dark:text-white">
-            Reportes del taller
-          </h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Elige qué datos incluir, revisa el resultado y luego expórtalo o
-            imprímelo.
-          </p>
-        </header>
+        <PageHeader
+          title="Reportes del taller"
+          description="Elige qué datos incluir, revisa el resultado y luego expórtalo o imprímelo."
+        />
 
         {error && (
-          <div
-            role="alert"
-            className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300"
+          <Alert
+            action={
+              <Button variant="danger" size="sm" onClick={retry}>
+                Reintentar
+              </Button>
+            }
           >
             {error}
-          </div>
+          </Alert>
         )}
 
         <div className="grid gap-6 lg:grid-cols-[320px_1fr]">
-          <aside className="h-fit rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-teal-900 dark:bg-teal-950">
-            <h2 className="text-lg font-bold text-slate-900 dark:text-white">
-              Configurar reporte
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Selecciona los datos que quieres incluir.
-            </p>
+          <aside>
+            <Card className="p-5">
+              <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+                Configurar reporte
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Selecciona los datos que quieres incluir.
+              </p>
 
-            <div className="mt-5 space-y-5">
-              {/* Contenido del reporte */}
-              <div className="space-y-2.5">
-                <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">
-                  Contenido del reporte
-                </p>
+              <div className="mt-5 space-y-5">
+                {/* Contenido del reporte */}
+                <div className="space-y-2.5">
+                  <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+                    Contenido del reporte
+                  </p>
 
-                <div className="grid grid-cols-3 gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1 dark:border-teal-800 dark:bg-teal-900/40">
-                  {(
-                    [
+                  <SegmentedControl
+                    label="Contenido del reporte"
+                    value={contentMode}
+                    onChange={handleContentModeChange}
+                    options={[
                       { value: "technicians", label: "Técnicos" },
                       { value: "equipment", label: "Equipos" },
                       { value: "both", label: "Ambos" },
-                    ] as const
-                  ).map((opt) => (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      onClick={() => handleContentModeChange(opt.value)}
-                      className={[
-                        "rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors cursor-pointer",
-                        contentMode === opt.value
-                          ? "bg-teal-700 text-white shadow-sm dark:bg-teal-600"
-                          : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white",
-                      ].join(" ")}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
+                    ]}
+                  />
                 </div>
-              </div>
 
-              {/* Técnicos: solo visible si includeTechnicians */}
-              {includeTechnicians && (
-                <div className="space-y-2.5">
-                  <div className="flex items-center gap-2 text-sm font-semibold text-slate-800 dark:text-slate-100">
-                    <Users className="h-4 w-4 text-teal-700 dark:text-teal-400" />
-                    <span>Técnicos</span>
-                  </div>
+                {/* Técnicos: solo visible si includeTechnicians */}
+                {includeTechnicians && (
+                  <div className="space-y-2.5">
+                    <div className="flex items-center gap-2 text-sm font-semibold text-slate-800 dark:text-slate-100">
+                      <Users className="h-4 w-4 text-teal-700 dark:text-teal-400" />
+                      <span>Técnicos</span>
+                    </div>
 
-                  <div className="grid grid-cols-2 gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1 dark:border-teal-800 dark:bg-teal-900/40">
-                    {(
-                      [
+                    <SegmentedControl
+                      label="Técnicos"
+                      value={techMode}
+                      onChange={(mode) => {
+                        setTechMode(mode);
+                        if (mode === "all") setSelectedTechnicianId("");
+                      }}
+                      options={[
                         { value: "all", label: "Todos los técnicos" },
                         { value: "single", label: "Un técnico" },
-                      ] as const
-                    ).map((opt) => (
-                      <button
-                        key={opt.value}
-                        type="button"
-                        onClick={() => {
-                          setTechMode(opt.value);
-                          if (opt.value === "all") setSelectedTechnicianId("");
-                        }}
-                        className={[
-                          "rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer",
-                          techMode === opt.value
-                            ? "bg-teal-700 text-white shadow-sm dark:bg-teal-600"
-                            : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white",
-                        ].join(" ")}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
-                  </div>
-
-                  {techMode === "single" && (
-                    <SearchableSelect
-                      id="report-technician"
-                      label="Buscar técnico"
-                      value={selectedTechnicianId}
-                      options={technicianOptions}
-                      placeholder="Nombre, apellido o ID…"
-                      emptyMessage="No hay técnicos que coincidan."
-                      onChange={setSelectedTechnicianId}
+                      ]}
                     />
-                  )}
-                </div>
-              )}
 
-              {/* Equipos: solo visible si includeEquipment */}
-              {includeEquipment && (
-                <div className="space-y-2.5">
-                  <div className="flex items-center gap-2 text-sm font-semibold text-slate-800 dark:text-slate-100">
-                    <Boxes className="h-4 w-4 text-teal-700 dark:text-teal-400" />
-                    <span>Equipos</span>
+                    {techMode === "single" && (
+                      <SearchableSelect
+                        id="report-technician"
+                        label="Buscar técnico"
+                        value={selectedTechnicianId}
+                        options={technicianOptions}
+                        placeholder="Nombre, apellido o ID…"
+                        emptyMessage="No hay técnicos que coincidan."
+                        onChange={setSelectedTechnicianId}
+                      />
+                    )}
                   </div>
-
-                  <div className="grid grid-cols-2 gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1 dark:border-teal-800 dark:bg-teal-900/40">
-                    {(
-                      [
-                        { value: "all", label: "Todos los equipos" },
-                        { value: "single", label: "Un equipo" },
-                      ] as const
-                    ).map((opt) => (
-                      <button
-                        key={opt.value}
-                        type="button"
-                        onClick={() => {
-                          setEquipMode(opt.value);
-                          if (opt.value === "all") setSelectedEquipmentId("");
-                        }}
-                        className={[
-                          "rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer",
-                          equipMode === opt.value
-                            ? "bg-teal-700 text-white shadow-sm dark:bg-teal-600"
-                            : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white",
-                        ].join(" ")}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
-                  </div>
-
-                  {equipMode === "single" && (
-                    <SearchableSelect
-                      id="report-equipment"
-                      label="Buscar equipo"
-                      value={selectedEquipmentId}
-                      options={equipmentOptions}
-                      placeholder="ID o tipo de equipo…"
-                      emptyMessage={
-                        activeTechnicianId
-                          ? "Este técnico no tiene equipos asignados."
-                          : "No hay equipos que coincidan."
-                      }
-                      onChange={setSelectedEquipmentId}
-                    />
-                  )}
-                </div>
-              )}
-
-              {/* Formato de exportación */}
-              <div className="space-y-2.5 border-t border-slate-200 pt-4 dark:border-teal-900/60">
-                <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">
-                  Formato de exportación
-                </p>
-
-                <div className="grid grid-cols-4 gap-1.5">
-                  {(
-                    [
-                      { value: "pdf", label: "PDF", icon: FileText },
-                      { value: "excel", label: "Excel", icon: FileSpreadsheet },
-                      { value: "csv", label: "CSV", icon: FileSpreadsheet },
-                      { value: "json", label: "JSON", icon: FileJson },
-                    ] as const
-                  ).map(({ value, label, icon: Icon }) => (
-                    <button
-                      key={value}
-                      type="button"
-                      onClick={() => setExportFormat(value)}
-                      className={[
-                        "inline-flex flex-col items-center justify-center gap-1 rounded-xl border px-2 py-2 text-xs font-semibold transition-colors cursor-pointer",
-                        exportFormat === value
-                          ? "border-teal-600 bg-teal-50 text-teal-900 dark:border-teal-500 dark:bg-teal-900/60 dark:text-teal-100"
-                          : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-teal-800 dark:bg-teal-900/40 dark:text-slate-300 dark:hover:bg-teal-900/70",
-                      ].join(" ")}
-                    >
-                      <Icon className="h-3.5 w-3.5" />
-                      <span>{label}</span>
-                    </button>
-                  ))}
-                </div>
-
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  {FORMAT_HINTS[exportFormat]}
-                </p>
-
-                {exportError && (
-                  <p className="rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300">
-                    {exportError}
-                  </p>
                 )}
 
-                <button
-                  type="button"
-                  onClick={handleExport}
-                  disabled={exporting || loading}
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-teal-800 focus:outline-none focus:ring-2 focus:ring-teal-500/50 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer dark:bg-teal-600 dark:hover:bg-teal-500"
-                >
-                  <Download className="h-4 w-4" />
-                  <span>
-                    {exporting ? "Generando…" : FORMAT_ACTIONS[exportFormat]}
-                  </span>
-                </button>
+                {/* Equipos: solo visible si includeEquipment */}
+                {includeEquipment && (
+                  <div className="space-y-2.5">
+                    <div className="flex items-center gap-2 text-sm font-semibold text-slate-800 dark:text-slate-100">
+                      <Boxes className="h-4 w-4 text-teal-700 dark:text-teal-400" />
+                      <span>Equipos</span>
+                    </div>
 
-                <button
-                  type="button"
-                  onClick={handlePrint}
-                  disabled={loading}
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-300 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer dark:border-teal-800 dark:bg-teal-900/40 dark:text-slate-200 dark:hover:bg-teal-900"
-                >
-                  <Printer className="h-4 w-4" />
-                  <span>Imprimir reporte</span>
-                </button>
+                    <SegmentedControl
+                      label="Equipos"
+                      value={equipMode}
+                      onChange={(mode) => {
+                        setEquipMode(mode);
+                        if (mode === "all") setSelectedEquipmentId("");
+                      }}
+                      options={[
+                        { value: "all", label: "Todos los equipos" },
+                        { value: "single", label: "Un equipo" },
+                      ]}
+                    />
+
+                    {equipMode === "single" && (
+                      <SearchableSelect
+                        id="report-equipment"
+                        label="Buscar equipo"
+                        value={selectedEquipmentId}
+                        options={equipmentOptions}
+                        placeholder="ID o tipo de equipo…"
+                        emptyMessage={
+                          activeTechnicianId
+                            ? "Este técnico no tiene equipos asignados."
+                            : "No hay equipos que coincidan."
+                        }
+                        onChange={setSelectedEquipmentId}
+                      />
+                    )}
+                  </div>
+                )}
+
+                {/* Formato de exportación */}
+                <div className="space-y-2.5 border-t border-slate-200 pt-4 dark:border-teal-900/60">
+                  <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+                    Formato de exportación
+                  </p>
+
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {(
+                      [
+                        { value: "pdf", label: "PDF", icon: FileText },
+                        {
+                          value: "excel",
+                          label: "Excel",
+                          icon: FileSpreadsheet,
+                        },
+                        { value: "csv", label: "CSV", icon: FileSpreadsheet },
+                        { value: "json", label: "JSON", icon: FileJson },
+                      ] as const
+                    ).map(({ value, label, icon: Icon }) => (
+                      <button
+                        key={value}
+                        type="button"
+                        onClick={() => setExportFormat(value)}
+                        className={[
+                          "inline-flex flex-col items-center justify-center gap-1 rounded-xl border px-2 py-2 text-xs font-semibold transition-colors cursor-pointer",
+                          exportFormat === value
+                            ? "border-teal-600 bg-teal-50 text-teal-900 dark:border-teal-500 dark:bg-teal-900/60 dark:text-teal-100"
+                            : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-teal-800 dark:bg-teal-900/40 dark:text-slate-300 dark:hover:bg-teal-900/70",
+                        ].join(" ")}
+                      >
+                        <Icon className="h-3.5 w-3.5" />
+                        <span>{label}</span>
+                      </button>
+                    ))}
+                  </div>
+
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    {FORMAT_HINTS[exportFormat]}
+                  </p>
+
+                  {exportError && (
+                    <p className="rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300">
+                      {exportError}
+                    </p>
+                  )}
+
+                  <Button
+                    variant="teal"
+                    onClick={handleExport}
+                    disabled={loading || Boolean(error)}
+                    isLoading={exporting}
+                    loadingText="Generando…"
+                    className="w-full"
+                  >
+                    <Download className="h-4 w-4" />
+                    <span>{FORMAT_ACTIONS[exportFormat]}</span>
+                  </Button>
+
+                  <Button
+                    variant="secondary"
+                    onClick={handlePrint}
+                    disabled={loading || Boolean(error)}
+                    className="w-full"
+                  >
+                    <Printer className="h-4 w-4" />
+                    <span>Imprimir reporte</span>
+                  </Button>
+                </div>
               </div>
-            </div>
+            </Card>
           </aside>
 
           <div className="rounded-2xl border border-slate-200 bg-slate-100/70 p-5 dark:border-teal-900 dark:bg-teal-950/60">
@@ -516,10 +490,12 @@ export function ReportsPage() {
               </span>
             </div>
 
-            {loading ? (
-              <div className="rounded-xl border border-slate-200 bg-white px-4 py-12 text-center text-sm text-slate-500 dark:border-teal-900 dark:bg-teal-950 dark:text-slate-400">
-                Cargando datos del taller…
-              </div>
+            {loading || error ? (
+              <Card className="px-4 py-12 text-center text-sm text-slate-500 dark:text-slate-400">
+                {loading
+                  ? "Cargando datos del taller…"
+                  : "No hay vista previa sin datos del backend."}
+              </Card>
             ) : (
               <div
                 id="report-print-sheet"
@@ -671,7 +647,6 @@ export function ReportsPage() {
 
                 <div className="mt-6 flex items-center justify-between border-t border-slate-200 pt-3 text-[11px] text-slate-400">
                   <span>Gestión de Taller / Reporte generado</span>
-                  <span>Página 1 de 1</span>
                 </div>
               </div>
             )}

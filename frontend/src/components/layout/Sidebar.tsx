@@ -1,3 +1,5 @@
+// src/components/layout/Sidebar.tsx
+import { NavLink, type NavLinkRenderProps } from "react-router";
 import {
   FileText,
   LayoutDashboard,
@@ -8,33 +10,31 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { Workshop } from "@/types/workshop";
-import type { SectionId } from "@/types/navigation";
 
 interface NavItem {
-  id: SectionId;
+  to: string;
   label: string;
   icon: LucideIcon;
+  end?: boolean;
 }
 
 interface SidebarProps {
   workshop: Workshop;
-  activeSection: SectionId;
-  onNavigate: (sectionId: SectionId) => void;
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { id: "summary", label: "Resumen semanal", icon: LayoutDashboard },
-  { id: "equipment", label: "Equipos", icon: Wrench },
-  { id: "technicians", label: "Técnicos", icon: Users },
-  { id: "reports", label: "Reportes", icon: FileText },
-  { id: "settings", label: "Configuración", icon: Settings },
+  { to: "/", label: "Resumen semanal", icon: LayoutDashboard, end: true },
+  { to: "/equipment", label: "Equipos", icon: Wrench },
+  { to: "/technicians", label: "Técnicos", icon: Users },
+  { to: "/reports", label: "Reportes", icon: FileText },
+  { to: "/settings", label: "Configuración", icon: Settings },
 ];
 
 // Textos que solo se ven con la barra expandida
 const REVEAL =
   "whitespace-nowrap opacity-0 transition-[opacity,color,background-color] duration-200 motion-reduce:transition-none group-hover:opacity-100 group-focus-within:opacity-100";
 
-export function Sidebar({ workshop, activeSection, onNavigate }: SidebarProps) {
+export function Sidebar({ workshop }: SidebarProps) {
   return (
     <aside className="relative w-16 shrink-0">
       <div className="group absolute inset-y-0 left-0 z-20 flex w-16 flex-col overflow-hidden border-r border-slate-200 bg-white text-slate-600 shadow-xl transition-[width,background-color,color,border-color] duration-300 motion-reduce:transition-none hover:w-64 focus-within:w-64 dark:border-teal-900 dark:bg-teal-950 dark:text-slate-300">
@@ -62,26 +62,24 @@ export function Sidebar({ workshop, activeSection, onNavigate }: SidebarProps) {
           </p>
 
           <ul className="space-y-1">
-            {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
-              const isActive = activeSection === id;
-              return (
-                <li key={id}>
-                  <button
-                    type="button"
-                    onClick={() => onNavigate(id)}
-                    aria-current={isActive ? "page" : undefined}
-                    className={`flex w-full items-center gap-3 rounded-xl px-2.5 py-2.5 text-left text-sm font-medium transition-colors cursor-pointer ${
+            {NAV_ITEMS.map(({ to, label, icon: Icon, end }) => (
+              <li key={to}>
+                <NavLink
+                  to={to}
+                  end={end}
+                  className={({ isActive }: NavLinkRenderProps) =>
+                    `flex w-full items-center gap-3 rounded-xl px-2.5 py-2.5 text-left text-sm font-medium transition-colors cursor-pointer ${
                       isActive
                         ? "bg-teal-50 text-teal-900 dark:bg-teal-800/60 dark:text-white"
                         : "hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-teal-900/60 dark:hover:text-white"
-                    }`}
-                  >
-                    <Icon className="h-5 w-5 shrink-0" />
-                    <span className={REVEAL}>{label}</span>
-                  </button>
-                </li>
-              );
-            })}
+                    }`
+                  }
+                >
+                  <Icon className="h-5 w-5 shrink-0" />
+                  <span className={REVEAL}>{label}</span>
+                </NavLink>
+              </li>
+            ))}
           </ul>
         </nav>
 

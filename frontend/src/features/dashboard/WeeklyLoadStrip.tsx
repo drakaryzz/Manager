@@ -1,6 +1,6 @@
 import type { DayOfWeek } from "@/types/equipment";
 import type { DayLoadStats } from "@/lib/statistics";
-import { CARD_CLASS } from "./cardStyles";
+import { Card } from "@/components/ui/Card";
 import { formatNumber } from "./format";
 
 interface WeeklyLoadStripProps {
@@ -44,7 +44,7 @@ export function WeeklyLoadStrip({
   const hasSpread = maxHours !== minHours;
 
   return (
-    <div className={`${CARD_CLASS} p-5`}>
+    <Card className={`p-5`}>
       <div className="mb-3 flex items-baseline justify-between gap-2">
         <h2 className="text-base font-semibold text-slate-900 dark:text-white">
           Carga de la semana
@@ -77,6 +77,10 @@ export function WeeklyLoadStrip({
               <span className="block text-lg font-semibold">
                 {formatNumber(totalHours)}
               </span>
+              <span className="sr-only">
+                horas{isHighest && ", día con más carga"}
+                {isLowest && ", día con menos carga"}
+              </span>
             </li>
           );
         })}
@@ -106,6 +110,6 @@ export function WeeklyLoadStrip({
           </div>
         )
       )}
-    </div>
+    </Card>
   );
 }

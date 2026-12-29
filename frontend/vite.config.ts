@@ -9,6 +9,8 @@ export default defineConfig({
     alias: {
       "@": path.resolve(import.meta.dirname, "./src"),
     },
+    // 👇 Añade esta línea
+    dedupe: ["react", "react-dom", "react-router", "react-router-dom"],
   },
   server: {
     proxy: {

@@ -1,9 +1,7 @@
-import type {
-  EquipmentType,
-  TypeComparisonStats,
-} from "@/lib/statistics";
-import { CARD_CLASS } from "./cardStyles";
+import type { EquipmentType, TypeComparisonStats } from "@/lib/statistics";
+import { Card } from "@/components/ui/Card";
 import { formatHours, formatMoney } from "./format";
+import { TYPE_COLORS } from "@/lib/typeColors";
 
 interface TypeRevenueCardProps {
   byType: Record<EquipmentType, TypeComparisonStats>;
@@ -20,9 +18,13 @@ const TYPE_ROWS: {
   {
     type: "mechanical",
     label: "Mecánico",
-    swatchClassName: "bg-teal-600 dark:bg-teal-400",
+    swatchClassName: TYPE_COLORS.mechanical.bg,
   },
-  { type: "electrical", label: "Eléctrico", swatchClassName: "bg-amber-500" },
+  {
+    type: "electrical",
+    label: "Eléctrico",
+    swatchClassName: TYPE_COLORS.electrical.bg,
+  },
 ];
 
 export function TypeRevenueCard({ byType }: TypeRevenueCardProps) {
@@ -35,7 +37,7 @@ export function TypeRevenueCard({ byType }: TypeRevenueCardProps) {
   const mechanicalPercent = Math.round(mechanicalShare * 100);
 
   return (
-    <div className={`${CARD_CLASS} flex items-center gap-5 p-5`}>
+    <Card className={`flex items-center gap-5 p-5`}>
       <svg
         viewBox="0 0 100 100"
         role="img"
@@ -55,7 +57,7 @@ export function TypeRevenueCard({ byType }: TypeRevenueCardProps) {
           strokeWidth="14"
           className={
             hasRevenue
-              ? "stroke-amber-500"
+              ? TYPE_COLORS.electrical.stroke
               : "stroke-slate-200 dark:stroke-teal-900"
           }
         />
@@ -69,7 +71,7 @@ export function TypeRevenueCard({ byType }: TypeRevenueCardProps) {
             strokeWidth="14"
             strokeDasharray={`${mechanicalShare * CIRCUMFERENCE} ${CIRCUMFERENCE}`}
             transform="rotate(-90 50 50)"
-            className="stroke-teal-600 dark:stroke-teal-400"
+            className={TYPE_COLORS.mechanical.stroke}
           />
         )}
         <text
@@ -119,6 +121,6 @@ export function TypeRevenueCard({ byType }: TypeRevenueCardProps) {
           );
         })}
       </div>
-    </div>
+    </Card>
   );
 }
