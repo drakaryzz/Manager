@@ -12,6 +12,7 @@ import type { TechnicianSortColumn } from "@/features/technicians/TechnicianTabl
 import type { SortState } from "@/lib/tableSort";
 import type { SectionId } from "@/types/navigation";
 import type { Workshop } from "@/types/workshop";
+import { ReportsPage } from "@/pages/ReportsPage";
 
 // Elige qué page mostrar según la sección activa
 function renderSection(
@@ -36,13 +37,7 @@ function renderSection(
     case "settings":
       return <SettingsPage workshop={workshop} onSave={onSaveWorkshop} />;
     case "reports":
-      return (
-        <div className="mx-auto max-w-6xl p-6">
-          <h2 className="text-lg font-bold text-slate-900 dark:text-white">
-            Reportes
-          </h2>
-        </div>
-      );
+      return <ReportsPage />;
   }
 }
 

@@ -2,6 +2,7 @@ import { Power, Trash2 } from "lucide-react";
 import type { Technician } from "@/types/technician.ts";
 import { SortableHeader } from "@/components/ui/SortableHeader";
 import type { SortState } from "@/lib/tableSort";
+import { getSpecialtyLabel } from "./techniciansService";
 
 export type TechnicianSortColumn = "id" | "hours" | "status";
 
@@ -108,7 +109,7 @@ export function TechnicianTable({
                     {fullName}
                   </td>
                   <td className="px-4 py-3.5 dark:text-slate-300">
-                    {technician.specialty}
+                    {getSpecialtyLabel(technician.specialty)}
                   </td>
                   <td className="px-4 py-3.5 dark:text-slate-300">
                     {technician.maxWeeklyHours}h

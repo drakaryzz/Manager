@@ -1,19 +1,15 @@
 import { Search, X } from "lucide-react";
 import { Select, type SelectOption } from "@/components/ui/Select";
-import type { Technician } from "@/types/technician.ts";
 import { STATUS_CONFIG, STATUS_ORDER } from "./equipmentStatus";
 
 interface EquipmentFiltersProps {
   typeFilter: string;
   statusFilter: string;
-  technicianFilter: string;
   searchQuery: string;
-  technicians: Technician[];
   shownCount: number;
   totalCount: number;
   onTypeChange: (value: string) => void;
   onStatusChange: (value: string) => void;
-  onTechnicianChange: (value: string) => void;
   onSearchChange: (value: string) => void;
   onClear: () => void;
 }
@@ -35,30 +31,16 @@ const STATUS_OPTIONS: SelectOption[] = [
 export function EquipmentFilters({
   typeFilter,
   statusFilter,
-  technicianFilter,
   searchQuery,
-  technicians,
   shownCount,
   totalCount,
   onTypeChange,
   onStatusChange,
-  onTechnicianChange,
   onSearchChange,
   onClear,
 }: EquipmentFiltersProps) {
-  const technicianOptions: SelectOption[] = [
-    { value: "", label: "Todos" },
-    ...technicians.map((t) => ({
-      value: t.id,
-      label: `${t.name} ${t.lastName}`,
-    })),
-  ];
-
   const hasActiveFilters =
-    searchQuery !== "" ||
-    typeFilter !== "" ||
-    statusFilter !== "" ||
-    technicianFilter !== "";
+    searchQuery !== "" || typeFilter !== "" || statusFilter !== "";
 
   return (
     <div className="flex flex-wrap items-end justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm transition-colors duration-300 dark:border-teal-900 dark:bg-teal-950 dark:shadow-lg dark:shadow-teal-950/40">
@@ -110,15 +92,6 @@ export function EquipmentFilters({
             value={statusFilter}
             options={STATUS_OPTIONS}
             onChange={onStatusChange}
-          />
-        </div>
-        <div className="w-56">
-          <Select
-            id="filter-technician"
-            label="Técnicos"
-            value={technicianFilter}
-            options={technicianOptions}
-            onChange={onTechnicianChange}
           />
         </div>
 

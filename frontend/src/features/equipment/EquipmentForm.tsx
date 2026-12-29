@@ -15,6 +15,7 @@ import { Select, type SelectOption } from "@/components/ui/Select";
 import { STATUS_CONFIG } from "./equipmentStatus";
 import { extractEquipmentIdSuffix, getTodayISO } from "./equipmentUtils";
 import { createPortal } from "react-dom";
+import { getSpecialtyLabel } from "@/features/technicians/techniciansService";
 
 interface EquipmentFormProps {
   isOpen: boolean;
@@ -23,7 +24,7 @@ interface EquipmentFormProps {
   technicians: Technician[];
   hourlyRate: number;
   onClose: () => void;
-  onSubmitEquipment: (equipment: Equipment) => string | null;
+  onSubmitEquipment: (equipment: Equipment) => Promise<string | null>;
 }
 
 interface EquipmentFormValues {
@@ -40,7 +41,7 @@ interface EquipmentFormValues {
 }
 
 const MAX_DAILY_HOURS = 24;
-const MAX_ID_DIGITS = 10;
+const ID_SUFFIX_LENGTH = 5;
 
 const FOCUSABLE_SELECTOR =
   'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
@@ -66,7 +67,6 @@ const CLASSIFICATION_OPTIONS: SelectOption[] = [
   { value: "C", label: "C" },
 ];
 
-// Orden lógico del flujo de una reparación
 const STATUS_OPTIONS: EquipmentStatus[] = [
   "under_review",
   "in_repair",
@@ -107,7 +107,6 @@ function inputClass(hasError: boolean): string {
   ].join(" ");
 }
 
-// Estilo del contenedor del input con prefijo fijo (EQ-)
 function prefixedInputWrapperClass(
   hasError: boolean,
   readOnly: boolean,
@@ -128,7 +127,6 @@ function FieldError({ message }: { message?: string }) {
   return <p className="text-xs text-red-600 dark:text-red-400">{message}</p>;
 }
 
-// Valores iniciales para crear un equipo nuevo
 function buildCreateValues(
   suggestedId: string,
   technicianId: string,
@@ -147,11 +145,11 @@ function buildCreateValues(
   };
 }
 
-// Valores del formulario a partir de un equipo existente
 function buildEditValues(item: Equipment): EquipmentFormValues {
+  const suffix = extractEquipmentIdSuffix(item.id);
   return {
     type: item.type,
-    idSuffix: extractEquipmentIdSuffix(item.id),
+    idSuffix: suffix || item.id,
     intakeDate: item.intakeDate,
     deliveryDate: item.deliveryDate ?? "",
     initialCost: item.initialCost,
@@ -164,19 +162,16 @@ function buildEditValues(item: Equipment): EquipmentFormValues {
   };
 }
 
-// Convierte a número; si no es válido devuelve 0 (solo para la vista previa)
 function toNumber(value: unknown): number {
   const n = Number(value);
   return Number.isFinite(n) ? n : 0;
 }
 
-// Componente externo: solo decide si el formulario se muestra
 export function EquipmentForm(props: EquipmentFormProps) {
   if (!props.isOpen) return null;
   return <EquipmentFormDialog {...props} />;
 }
 
-// Componente interno: nace ya con los valores correctos (crear o editar)
 function EquipmentFormDialog({
   equipmentToEdit,
   suggestedId,
@@ -191,7 +186,6 @@ function EquipmentFormDialog({
 
   const isEditing = equipmentToEdit !== null;
 
-  // Solo técnicos activos; al editar se mantiene el técnico ya asignado
   const availableTechnicians = technicians.filter(
     (t) => t.active || t.id === equipmentToEdit?.technicianId,
   );
@@ -199,7 +193,7 @@ function EquipmentFormDialog({
 
   const technicianOptions: SelectOption[] = availableTechnicians.map((t) => ({
     value: t.id,
-    label: `${t.name} ${t.lastName} · ${t.specialty}${t.active ? "" : " (deshabilitado)"}`,
+    label: `${t.name} ${t.lastName} · ${getSpecialtyLabel(t.specialty)}${t.active ? "" : " (deshabilitado)"}`,
   }));
 
   const {
@@ -215,7 +209,6 @@ function EquipmentFormDialog({
     mode: "onSubmit",
   });
 
-  // Bloquea el scroll de la página mientras el formulario está abierto
   useEffect(() => {
     const originalOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -224,7 +217,6 @@ function EquipmentFormDialog({
     };
   }, []);
 
-  // Foco inicial dentro del formulario y devolución del foco al cerrar
   useEffect(() => {
     previousFocusRef.current = document.activeElement as HTMLElement | null;
     const id = window.setTimeout(() => {
@@ -236,7 +228,6 @@ function EquipmentFormDialog({
     };
   }, []);
 
-  // Escape cierra y Tab queda atrapado dentro del formulario
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
@@ -270,8 +261,20 @@ function EquipmentFormDialog({
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [onClose]);
 
-  // Valores en vivo para la vista previa del precio
   const values = watch();
+
+  const createPrefix = values.type === "electrical" ? "ELE" : "MEC";
+
+  const originalIdMatch = equipmentToEdit
+    ? /^(EQ|MEC|ELE)(-?)(\d+)$/i.exec(equipmentToEdit.id.trim())
+    : null;
+
+  const editPrefix = originalIdMatch
+    ? `${originalIdMatch[1].toUpperCase()}${originalIdMatch[2]}`
+    : "";
+
+  const prefixToShow = isEditing ? editPrefix : createPrefix;
+
   const previewHours = { ...EMPTY_HOURS };
   for (const day of DAYS_OF_WEEK) {
     previewHours[day] = toNumber(values.dailyHours?.[day]);
@@ -323,12 +326,16 @@ function EquipmentFormDialog({
     return true;
   };
 
-  const onValidSubmit = (data: EquipmentFormValues) => {
+  const onValidSubmit = async (data: EquipmentFormValues) => {
     setServerError(null);
 
+    const prefix = data.type === "electrical" ? "ELE" : "MEC";
+
     const base = {
-      // El prefijo EQ- es fijo; el usuario solo elige la parte numérica.
-      id: `EQ-${data.idSuffix.trim()}`,
+      id:
+        isEditing && equipmentToEdit
+          ? equipmentToEdit.id
+          : `${prefix}${data.idSuffix.trim()}`,
       intakeDate: data.intakeDate,
       ...(data.status === "delivered"
         ? { deliveryDate: data.deliveryDate }
@@ -348,7 +355,7 @@ function EquipmentFormDialog({
             hourlyPowerConsumption: data.hourlyPowerConsumption,
           };
 
-    const submitError = onSubmitEquipment(newEquipment);
+    const submitError = await onSubmitEquipment(newEquipment);
     if (submitError) {
       setServerError(submitError);
       return;
@@ -406,7 +413,6 @@ function EquipmentFormDialog({
           noValidate
           className="space-y-4"
         >
-          {/* Tipo de equipo, con una pastilla que se desliza entre las dos opciones */}
           <fieldset>
             <legend className={`${LABEL_CLASS} mb-1`}>Tipo de equipo</legend>
             <div className="relative grid grid-cols-2 rounded-xl border border-slate-300 bg-slate-100 p-1 dark:border-teal-800 dark:bg-teal-900/40">
@@ -430,6 +436,7 @@ function EquipmentFormDialog({
                     type="radio"
                     value={option.value}
                     {...register("type")}
+                    disabled={isEditing}
                     className="peer sr-only"
                   />
                   <span className="block rounded-lg px-3 py-2 text-center text-sm font-semibold text-slate-600 transition-colors duration-300 peer-checked:text-slate-950 peer-focus-visible:ring-2 peer-focus-visible:ring-amber-500/50 dark:text-slate-300 dark:peer-checked:text-slate-950">
@@ -441,7 +448,6 @@ function EquipmentFormDialog({
           </fieldset>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            {/* ID con prefijo fijo EQ- */}
             <div className="space-y-1">
               <label htmlFor="equipment-id" className={LABEL_CLASS}>
                 ID
@@ -452,19 +458,21 @@ function EquipmentFormDialog({
                   isEditing,
                 )}
               >
-                <span
-                  aria-hidden="true"
-                  className="inline-flex select-none items-center border-r border-slate-200 bg-slate-50 px-3 font-mono text-xs font-semibold text-slate-500 dark:border-teal-800 dark:bg-teal-900/60 dark:text-slate-400"
-                >
-                  EQ-
-                </span>
+                {prefixToShow && (
+                  <span
+                    aria-hidden="true"
+                    className="inline-flex select-none items-center border-r border-slate-200 bg-slate-50 px-3 font-mono text-xs font-semibold text-slate-500 dark:border-teal-800 dark:bg-teal-900/60 dark:text-slate-400"
+                  >
+                    {prefixToShow}
+                  </span>
+                )}
                 <input
                   id="equipment-id"
                   type="text"
                   inputMode="numeric"
-                  placeholder="004"
+                  placeholder="00001"
                   autoComplete="off"
-                  maxLength={MAX_ID_DIGITS}
+                  maxLength={isEditing ? undefined : ID_SUFFIX_LENGTH}
                   readOnly={isEditing}
                   aria-invalid={!!errors.idSuffix}
                   aria-describedby={
@@ -472,12 +480,12 @@ function EquipmentFormDialog({
                   }
                   {...register("idSuffix", {
                     validate: (value) => {
+                      if (isEditing) return true;
+
                       const trimmed = value.trim();
                       if (!trimmed) return "El ID es obligatorio.";
-                      if (!/^\d+$/.test(trimmed))
-                        return "El ID solo puede contener números después de EQ-.";
-                      if (trimmed.length > MAX_ID_DIGITS)
-                        return `El ID puede tener como máximo ${MAX_ID_DIGITS} dígitos.`;
+                      if (!/^\d{5}$/.test(trimmed))
+                        return "El ID debe tener exactamente 5 números (ej. 00001).";
                       return true;
                     },
                   })}
@@ -496,7 +504,6 @@ function EquipmentFormDialog({
               )}
             </div>
 
-            {/* Fecha de ingreso */}
             <div className="space-y-1">
               <label htmlFor="equipment-intake" className={LABEL_CLASS}>
                 Fecha de ingreso
@@ -513,7 +520,6 @@ function EquipmentFormDialog({
               <FieldError message={errors.intakeDate?.message} />
             </div>
 
-            {/* Costo inicial */}
             <div className="space-y-1">
               <label htmlFor="equipment-cost" className={LABEL_CLASS}>
                 Costo inicial ($)
@@ -538,7 +544,6 @@ function EquipmentFormDialog({
               <FieldError message={errors.initialCost?.message} />
             </div>
 
-            {/* Clasificación (mecánico) o consumo (eléctrico), con animación al cambiar */}
             {values.type === "mechanical" ? (
               <div key="classification" className={ENTER_ANIMATION}>
                 <Controller
@@ -582,7 +587,6 @@ function EquipmentFormDialog({
               </div>
             )}
 
-            {/* Técnico asignado */}
             <div className="space-y-1">
               <Controller
                 name="technicianId"
@@ -614,7 +618,6 @@ function EquipmentFormDialog({
               )}
             </div>
 
-            {/* Estado */}
             <Controller
               name="status"
               control={control}
@@ -629,7 +632,6 @@ function EquipmentFormDialog({
               )}
             />
 
-            {/* Fecha de entrega (solo si está entregado) */}
             {values.status === "delivered" && (
               <div className={`space-y-1 ${ENTER_ANIMATION}`}>
                 <label htmlFor="equipment-delivery" className={LABEL_CLASS}>
@@ -655,7 +657,6 @@ function EquipmentFormDialog({
             )}
           </div>
 
-          {/* Horas por día */}
           <fieldset>
             <legend className={`${LABEL_CLASS} mb-1`}>Horas por día</legend>
             <div className="grid grid-cols-4 gap-2 sm:grid-cols-7">
@@ -688,7 +689,6 @@ function EquipmentFormDialog({
             </div>
           </fieldset>
 
-          {/* Vista previa del precio */}
           <div className="space-y-1.5 rounded-xl bg-slate-100 px-4 py-3.5 text-sm text-slate-700 transition-colors duration-300 dark:bg-teal-900/60 dark:text-slate-200">
             <div className="flex items-center justify-between">
               <span>Horas totales</span>
@@ -724,7 +724,11 @@ function EquipmentFormDialog({
               disabled={isSubmitting}
               className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-medium text-white transition-colors duration-200 hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-400 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer dark:bg-amber-500 dark:text-slate-950 dark:hover:bg-amber-400 dark:focus:ring-amber-400/60"
             >
-              {isEditing ? "Guardar cambios" : "Guardar equipo"}
+              {isSubmitting
+                ? "Guardando..."
+                : isEditing
+                  ? "Guardar cambios"
+                  : "Guardar equipo"}
             </button>
           </div>
         </form>
