@@ -1,13 +1,17 @@
 import { useCallback, useEffect, useState } from "react";
-import { Search, X } from "lucide-react";
+import { Search, Trash2, X } from "lucide-react";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { IconButton } from "@/components/ui/IconButton";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
-import { listUsers, ROLE_LABELS, type User } from "./usersService";
+import { notifyAuditChanged } from "@/lib/auditService";
+import { deleteUser, listUsers, ROLE_LABELS, type User } from "./usersService";
+import { ActivityModal } from "./ActivityModal";
+import { EditUserModal } from "./EditUserModal";
 import { NewUserModal } from "./NewUserModal";
 
 export function UsersCard() {
@@ -17,6 +21,11 @@ export function UsersCard() {
   const [query, setQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState("");
   const [isOpen, setIsOpen] = useState(false);
+
+  const [editingUser, setEditingUser] = useState<User | null>(null);
+  const [deletingUser, setDeletingUser] = useState<User | null>(null);
+  const [activityUser, setActivityUser] = useState<User | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -37,6 +46,22 @@ export function UsersCard() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  const handleConfirmDelete = async () => {
+    if (!deletingUser) return;
+    const target = deletingUser;
+    setDeletingUser(null);
+    setDeleteError(null);
+    try {
+      await deleteUser(target.username);
+      notifyAuditChanged();
+      void load();
+    } catch (err) {
+      setDeleteError(
+        err instanceof Error ? err.message : "No se pudo eliminar el usuario.",
+      );
+    }
+  };
 
   const shown = users.filter(
     (u) =>
@@ -64,6 +89,8 @@ export function UsersCard() {
         </h2>
         <Button onClick={() => setIsOpen(true)}>Nuevo usuario</Button>
       </div>
+
+      {deleteError && <Alert>{deleteError}</Alert>}
 
       <Card className="flex flex-wrap items-end justify-between gap-3 px-4 py-3">
         <div className="flex flex-wrap items-end gap-3">
@@ -178,20 +205,30 @@ export function UsersCard() {
                       </Badge>
                     </td>
                     <td className="px-4 py-3.5">
-                      <div className="flex justify-end gap-2">
-                        {["Ver actividad", "Editar", "Desactivar"].map(
-                          (action) => (
-                            <Button
-                              key={action}
-                              variant="secondary"
-                              size="sm"
-                              aria-disabled
-                              title="Aún no disponible"
-                            >
-                              {action}
-                            </Button>
-                          ),
-                        )}
+                      <div className="flex flex-wrap items-center justify-end gap-2">
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => setActivityUser(user)}
+                        >
+                          Ver actividad
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => setEditingUser(user)}
+                        >
+                          Editar
+                        </Button>
+                        <Button
+                          variant="danger"
+                          size="sm"
+                          onClick={() => setDeletingUser(user)}
+                          aria-label={`Eliminar ${user.username}`}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          <span>Eliminar</span>
+                        </Button>
                       </div>
                     </td>
                   </tr>
@@ -207,8 +244,41 @@ export function UsersCard() {
           onClose={() => setIsOpen(false)}
           onCreated={() => {
             setIsOpen(false);
+            notifyAuditChanged();
             void load();
           }}
+        />
+      )}
+
+      {editingUser && (
+        <EditUserModal
+          user={editingUser}
+          onClose={() => setEditingUser(null)}
+          onUpdated={() => {
+            setEditingUser(null);
+            notifyAuditChanged();
+            void load();
+          }}
+        />
+      )}
+
+      {deletingUser && (
+        <ConfirmDialog
+          isOpen
+          title="Eliminar usuario"
+          message={`¿Seguro que deseas eliminar a ${deletingUser.username}? Esta acción no se puede deshacer.`}
+          confirmLabel="Eliminar"
+          cancelLabel="Cancelar"
+          variant="danger"
+          onConfirm={() => void handleConfirmDelete()}
+          onCancel={() => setDeletingUser(null)}
+        />
+      )}
+
+      {activityUser && (
+        <ActivityModal
+          initialUsername={activityUser.username}
+          onClose={() => setActivityUser(null)}
         />
       )}
     </div>

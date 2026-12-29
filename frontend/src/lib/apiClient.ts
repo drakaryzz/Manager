@@ -1,6 +1,7 @@
 import axios, { AxiosError } from "axios";
 
 export const SESSION_STORAGE_KEY = "workshop_manager_admin_session_v1";
+export const AUDIT_LOGIN_HISTORY_KEY = "workshop_manager_admin_audit_logins_v1";
 
 const API_BASE = "/api";
 
@@ -36,6 +37,18 @@ const KNOWN_MESSAGES: Record<string, string> = {
   "Cannot delete technician with assigned devices.":
     "No se puede eliminar un técnico con equipos asignados.",
   "Technician has assigned devices.": "El técnico tiene equipos asignados.",
+
+  // Usuarios
+  "User not found.": "Usuario no encontrado.",
+  "User not found": "Usuario no encontrado.",
+  "User already exists.": "Ya existe un usuario con ese nombre.",
+  "Username already exists.": "Ya existe un usuario con ese nombre.",
+  "A user with this username already exists.":
+    "Ya existe un usuario con ese nombre.",
+  "Invalid role.": "Rol inválido.",
+  "Cannot delete yourself.": "No puedes eliminar tu propio usuario.",
+  "Cannot delete the last admin.":
+    "No se puede eliminar al último administrador.",
 };
 
 // Patrones para errores de validación de FastAPI/Pydantic y similares
@@ -118,6 +131,66 @@ http.interceptors.request.use((config) => {
   const token = getStoredToken();
   if (token) config.headers.Authorization = `Bearer ${token}`;
   return config;
+});
+
+function decodeJwtIat(token: string): number | null {
+  try {
+    const parts = token.split(".");
+    if (parts.length < 2) return null;
+    const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const padded = base64.padEnd(
+      base64.length + ((4 - (base64.length % 4)) % 4),
+      "=",
+    );
+    const payload = JSON.parse(atob(padded)) as { iat?: unknown };
+    return typeof payload.iat === "number" ? payload.iat * 1000 : null;
+  } catch {
+    return null;
+  }
+}
+
+interface StoredLogin {
+  username: string;
+  at: number;
+}
+
+// Captura la respuesta de login para registrar qué usuario inició sesión
+http.interceptors.response.use((response) => {
+  const url = response.config.url ?? "";
+  const isLogin =
+    response.config.method?.toLowerCase() === "post" &&
+    url.replace(/\/+$/, "").endsWith("/auth/login");
+
+  if (isLogin && response.status >= 200 && response.status < 300) {
+    const data = response.data as {
+      access_token?: string;
+      accessToken?: string;
+      username?: string;
+      user?: { username?: string };
+    };
+
+    const token = data?.access_token ?? data?.accessToken;
+    const username = data?.user?.username ?? data?.username ?? null;
+
+    if (username) {
+      const iat = token ? decodeJwtIat(token) : null;
+      const at: number = iat ?? Date.now();
+      try {
+        const raw = window.sessionStorage.getItem(AUDIT_LOGIN_HISTORY_KEY);
+        const parsed: unknown = raw ? JSON.parse(raw) : [];
+        const list: StoredLogin[] = Array.isArray(parsed) ? parsed : [];
+        list.push({ username, at });
+        window.sessionStorage.setItem(
+          AUDIT_LOGIN_HISTORY_KEY,
+          JSON.stringify(list.slice(-20)),
+        );
+      } catch {
+        // ignorar
+      }
+    }
+  }
+
+  return response;
 });
 
 export function fromAxiosError(err: unknown): ApiError {

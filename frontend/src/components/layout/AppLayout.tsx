@@ -38,8 +38,6 @@ export function AppLayout({
       <div className="flex min-h-0 flex-1">
         <Sidebar workshop={workshop} />
         <main className="min-w-0 flex-1 overflow-y-auto">
-          {/* key={pathname} re-monta el wrapper en cada cambio de ruta,
-              así se re-dispara la animación fade-in */}
           <div key={location.pathname} className="animate-fade-in">
             <Outlet />
           </div>

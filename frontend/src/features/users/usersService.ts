@@ -8,6 +8,10 @@ export interface User {
 export interface NewUser extends User {
   password: string;
 }
+export interface UpdateUserPayload {
+  role?: Role;
+  password?: string;
+}
 
 export const ROLE_LABELS: Record<Role, string> = {
   admin: "Administrador",
@@ -25,6 +29,27 @@ export async function listUsers(): Promise<User[]> {
 export async function createUser(user: NewUser): Promise<void> {
   try {
     await http.post("/users", user);
+  } catch (err) {
+    throw fromAxiosError(err);
+  }
+}
+
+export async function updateUser(
+  username: string,
+  payload: UpdateUserPayload,
+): Promise<User> {
+  try {
+    return (
+      await http.patch<User>(`/users/${encodeURIComponent(username)}`, payload)
+    ).data;
+  } catch (err) {
+    throw fromAxiosError(err);
+  }
+}
+
+export async function deleteUser(username: string): Promise<void> {
+  try {
+    await http.delete(`/users/${encodeURIComponent(username)}`);
   } catch (err) {
     throw fromAxiosError(err);
   }

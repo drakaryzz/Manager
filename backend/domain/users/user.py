@@ -9,7 +9,7 @@ from domain.errors import ValidationError
 
 ADMIN_ROLE = "admin"
 USER_ROLE = "user"
-ROLES = (ADMIN_ROLE, USER_ROLE)
+ROLES = (ADMIN_ROLE, USER_ROLE, "technician", "accountant")
 
 MIN_PASSWORD_LENGTH = 8
 MAX_PASSWORD_LENGTH = 128   # avoids hashing absurdly long inputs
@@ -53,6 +53,7 @@ class User:
         self.role = role
         self._salt = salt
         self._hash = password_hash
+        
 
     @classmethod
     def create(cls, username: str, password: str, role: str = USER_ROLE) -> User:
