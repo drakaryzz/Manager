@@ -1,5 +1,4 @@
 from typing import Literal
-
 from pydantic import BaseModel, Field
 
 Role = Literal["admin", "user", "technician", "accountant"]
@@ -30,3 +29,7 @@ class TokenOut(BaseModel):
 class UserUpdate(BaseModel):
     role: Role | None = None
     password: str | None = Field(default=None, max_length=128)
+
+
+#class UserUpdate(BaseModel):
+    #role: Literal["admin", "accountant", "user"] | None = None

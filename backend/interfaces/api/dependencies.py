@@ -9,7 +9,7 @@ from app.reports.report_service import ReportService
 from app.technicians.technician_service import TechnicianService
 from app.work_orders.work_order_service import WorkOrderService
 from app.users.user_service import LoginThrottle, UserManager, ensure_default_users
-from domain.users.permissions import has_permission
+from domain.users.permissions import ROLE_PERMISSIONS, has_permission
 from domain.users.user import User
 from infrastructure.config import get_seed_passwords
 from infrastructure.database import connect

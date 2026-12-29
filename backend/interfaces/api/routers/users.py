@@ -3,8 +3,9 @@ from fastapi import APIRouter, Depends, status
 from app.users.user_service import UserManager
 from domain.users.user import User
 from infrastructure.security.tokens import create_access_token
-from interfaces.api.dependencies import get_current_user, get_user_manager, require_admin
-from interfaces.api.schemas.users import LoginRequest, TokenOut, UserCreate, UserOut
+from interfaces.api.dependencies import get_current_user, get_user_manager, require_admin, ROLE_PERMISSIONS
+from interfaces.api.schemas.users import LoginRequest, TokenOut, UserCreate, UserOut, UserUpdate
+from interfaces.api.dependencies import require_permission
 
 # /auth: login and current session (it is included in main.py with the prefix /auth)
 auth_router = APIRouter()
