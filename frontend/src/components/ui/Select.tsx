@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronDown } from "lucide-react";
+import { Check, ChevronDown, type LucideIcon } from "lucide-react";
 
 export interface SelectOption {
   value: string;
@@ -15,6 +15,8 @@ interface SelectProps {
   placeholder?: string;
   hasError?: boolean;
   disabled?: boolean;
+  icon?: LucideIcon;
+  highlighted?: boolean;
 }
 
 export function Select({
@@ -26,6 +28,8 @@ export function Select({
   placeholder = "Seleccionar...",
   hasError = false,
   disabled = false,
+  icon: Icon,
+  highlighted = false,
 }: SelectProps) {
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -85,12 +89,20 @@ export function Select({
           "disabled:cursor-not-allowed disabled:opacity-60",
           hasError
             ? "border-red-400 bg-white text-slate-900 focus:ring-red-500/15 dark:border-red-600 dark:bg-red-950/20 dark:text-white"
-            : "border-slate-200 bg-white text-slate-800 hover:border-slate-300 hover:shadow focus:ring-amber-500/15 dark:border-teal-800 dark:bg-teal-900/60 dark:text-slate-200 dark:hover:border-teal-700",
+            : highlighted
+              ? "border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 focus:ring-amber-500/15 dark:border-amber-600/50 dark:bg-amber-950/40 dark:text-amber-200 dark:hover:bg-amber-950/60"
+              : "border-slate-200 bg-white text-slate-800 hover:border-slate-300 hover:shadow focus:ring-amber-500/15 dark:border-teal-800 dark:bg-teal-900/60 dark:text-slate-200 dark:hover:border-teal-700",
           isOpen
             ? "shadow ring-1 ring-amber-500/20 dark:ring-amber-400/30"
             : "",
         ].join(" ")}
       >
+        {Icon && (
+          <Icon
+            aria-hidden="true"
+            className={`h-3.5 w-3.5 shrink-0 ${highlighted ? "text-amber-600 dark:text-amber-400" : "text-slate-400 dark:text-slate-500"}`}
+          />
+        )}
         <span
           className={`flex-1 truncate text-left ${
             selectedOption ? "" : "text-slate-400 dark:text-slate-500"

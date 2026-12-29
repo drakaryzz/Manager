@@ -1,3 +1,6 @@
+import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
 import { Pencil, Trash2 } from "lucide-react";
 import type { Equipment } from "@/types/equipment";
 import type { Technician } from "@/types/technician.ts";
@@ -44,7 +47,7 @@ export function EquipmentTable({
   );
 
   return (
-    <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm transition-colors duration-300 dark:border-teal-900 dark:bg-teal-950 dark:shadow-lg dark:shadow-teal-950/40">
+    <Card className="overflow-x-auto">
       <table
         aria-label="Equipos registrados"
         className="w-full border-collapse text-left text-sm"
@@ -139,36 +142,32 @@ export function EquipmentTable({
                     {totalHours} h
                   </td>
                   <td className="px-4 py-3.5 font-semibold text-slate-900 dark:text-white">
-                    ${finalPrice.toFixed(2)}
+                    ${(item.finalPrice ?? finalPrice).toFixed(2)}
                   </td>
                   <td className="px-4 py-3.5">
-                    <span
-                      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold transition-colors duration-200 ${status.className}`}
-                    >
-                      {status.label}
-                    </span>
+                    <Badge className={status.className}>{status.label}</Badge>
                   </td>
                   <td className="px-4 py-3.5">
                     <div className="flex items-center justify-end gap-2">
-                      <button
-                        type="button"
+                      <Button
+                        variant="secondary"
+                        size="sm"
                         onClick={() => onEdit(item.id)}
                         aria-label={`Editar equipo ${item.id}`}
-                        className="inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition-colors duration-200 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-300 cursor-pointer dark:border-teal-800 dark:bg-teal-900/60 dark:text-slate-200 dark:hover:bg-teal-900 dark:focus:ring-teal-700"
                       >
                         <Pencil className="h-3.5 w-3.5" />
                         <span>Editar</span>
-                      </button>
+                      </Button>
 
-                      <button
-                        type="button"
+                      <Button
+                        variant="danger"
+                        size="sm"
                         onClick={() => onDelete(item.id)}
                         aria-label={`Eliminar equipo ${item.id}`}
-                        className="inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-700 transition-colors duration-200 hover:bg-red-100 focus:outline-none focus:ring-2 focus:ring-red-300 cursor-pointer dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300 dark:hover:bg-red-950/60 dark:focus:ring-red-800"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                         <span>Eliminar</span>
-                      </button>
+                      </Button>
                     </div>
                   </td>
                 </tr>
@@ -177,6 +176,6 @@ export function EquipmentTable({
           )}
         </tbody>
       </table>
-    </div>
+    </Card>
   );
 }

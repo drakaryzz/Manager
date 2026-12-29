@@ -1,6 +1,6 @@
 import { Gauge } from "lucide-react";
 import type { TechnicianLoadStats } from "@/lib/statistics";
-import { CARD_CLASS } from "./cardStyles";
+import { Card } from "@/components/ui/Card";
 import { formatNumber } from "./format";
 
 interface TechnicianLoadCardsProps {
@@ -36,10 +36,7 @@ export function TechnicianLoadCards({
   return (
     <section aria-labelledby="technician-load-title" className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        <Gauge
-          className="h-[18px] w-[18px] text-amber-500"
-          aria-hidden="true"
-        />
+        <Gauge className="h-4 w-5 text-amber-500" aria-hidden="true" />
         <h2
           id="technician-load-title"
           className="text-base font-semibold text-slate-900 dark:text-white"
@@ -52,16 +49,15 @@ export function TechnicianLoadCards({
       </div>
 
       {topTechnicians.length === 0 ? (
-        <div
-          className={`${CARD_CLASS} px-4 py-8 text-center text-sm text-slate-500 dark:text-slate-400`}
+        <Card
+          className={`px-4 py-8 text-center text-sm text-slate-500 dark:text-slate-400`}
         >
           No hay técnicos con horas asignadas esta semana.
-        </div>
+        </Card>
       ) : (
         <div className="grid gap-4 pt-1 sm:grid-cols-2 lg:grid-cols-3">
           {topTechnicians.map((tech, index) => {
             const ratio = maxHours > 0 ? tech.totalHours / maxHours : 0;
-            const percent = Math.round(ratio * 100);
             const arcLength = Math.min(ratio, 1) * GAUGE_CIRCUMFERENCE;
             const fullName = getFullName(tech);
             const overloadedHours =
@@ -70,9 +66,9 @@ export function TechnicianLoadCards({
                 : 0;
 
             return (
-              <div
+              <Card
                 key={tech.technicianId}
-                className={`${CARD_CLASS} relative flex items-center gap-4 p-4 ${
+                className={`relative flex items-center gap-4 p-4 ${
                   tech.isOverloaded
                     ? "border-red-300 dark:border-red-900/60"
                     : ""
@@ -148,7 +144,7 @@ export function TechnicianLoadCards({
                       ` · +${formatNumber(overloadedHours)} h sobre su máximo`}
                   </p>
                 </div>
-              </div>
+              </Card>
             );
           })}
         </div>

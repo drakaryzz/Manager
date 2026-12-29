@@ -45,8 +45,7 @@ export function formatTechnicianId(rawId: number | string): string {
   return raw;
 }
 
-// TODO(ID-BACKEND): helper preparado por si luego los endpoints
-// PATCH/DELETE necesitan el ID numérico en la URL.
+// PATCH y DELETE usan el ID numérico en la URL
 export function toBackendId(displayId: string): number | string {
   const match = /^TEC(\d{5})$/i.exec(displayId.trim());
   return match ? Number(match[1]) : displayId;
@@ -95,6 +94,31 @@ export async function createTechnicianRequest(
       payload,
     );
     return normalizeTechnician(data);
+  } catch (err) {
+    throw fromAxiosError(err);
+  }
+}
+
+// PATCH /technicians/{technician_id}
+export async function updateTechnicianRequest(
+  technician: Technician,
+): Promise<Technician> {
+  const { id, ...payload } = technician;
+  try {
+    const { data } = await http.patch<BackendTechnician>(
+      `/technicians/${toBackendId(id)}`,
+      payload,
+    );
+    return normalizeTechnician(data);
+  } catch (err) {
+    throw fromAxiosError(err);
+  }
+}
+
+// DELETE /technicians/{technician_id} -> 204 sin contenido
+export async function deleteTechnicianRequest(id: string): Promise<void> {
+  try {
+    await http.delete(`/technicians/${toBackendId(id)}`);
   } catch (err) {
     throw fromAxiosError(err);
   }
