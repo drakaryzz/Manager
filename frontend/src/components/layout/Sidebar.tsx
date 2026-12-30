@@ -1,4 +1,3 @@
-// src/components/layout/Sidebar.tsx
 import { NavLink, type NavLinkRenderProps } from "react-router";
 import {
   FileText,
@@ -11,30 +10,60 @@ import {
 } from "lucide-react";
 import type { Workshop } from "@/types/workshop";
 
+/** Roles que la barra sabe reflejar (no toca el auth). */
+export type SidebarRole = "admin" | "user";
+
 interface NavItem {
   to: string;
   label: string;
   icon: LucideIcon;
   end?: boolean;
+  /** Roles que pueden ver este item */
+  roles: SidebarRole[];
 }
 
 interface SidebarProps {
   workshop: Workshop;
+  /** Rol del usuario logueado. Por defecto "admin". */
+  role?: SidebarRole;
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { to: "/", label: "Resumen semanal", icon: LayoutDashboard, end: true },
-  { to: "/equipment", label: "Equipos", icon: Wrench },
-  { to: "/technicians", label: "Técnicos", icon: Users },
-  { to: "/reports", label: "Reportes", icon: FileText },
-  { to: "/settings", label: "Configuración", icon: Settings },
+  {
+    to: "/",
+    label: "Resumen semanal",
+    icon: LayoutDashboard,
+    end: true,
+    roles: ["admin", "user"],
+  },
+  {
+    to: "/equipment",
+    label: "Equipos",
+    icon: Wrench,
+    roles: ["admin", "user"],
+  },
+  { to: "/technicians", label: "Técnicos", icon: Users, roles: ["admin"] },
+  {
+    to: "/reports",
+    label: "Reportes",
+    icon: FileText,
+    roles: ["admin", "user"],
+  },
+  { to: "/settings", label: "Configuración", icon: Settings, roles: ["admin"] },
 ];
+
+const ROLE_LABELS: Record<SidebarRole, string> = {
+  admin: "Administrador",
+  user: "Usuario",
+};
 
 // Textos que solo se ven con la barra expandida
 const REVEAL =
   "whitespace-nowrap opacity-0 transition-[opacity,color,background-color] duration-200 motion-reduce:transition-none group-hover:opacity-100 group-focus-within:opacity-100";
 
-export function Sidebar({ workshop }: SidebarProps) {
+export function Sidebar({ workshop, role = "admin" }: SidebarProps) {
+  const visibleItems = NAV_ITEMS.filter((item) => item.roles.includes(role));
+
   return (
     <aside className="relative w-16 shrink-0">
       <div className="group absolute inset-y-0 left-0 z-20 flex w-16 flex-col overflow-hidden border-r border-slate-200 bg-white text-slate-600 shadow-xl transition-[width,background-color,color,border-color] duration-300 motion-reduce:transition-none hover:w-64 focus-within:w-64 dark:border-teal-900 dark:bg-teal-950 dark:text-slate-300">
@@ -62,7 +91,7 @@ export function Sidebar({ workshop }: SidebarProps) {
           </p>
 
           <ul className="space-y-1">
-            {NAV_ITEMS.map(({ to, label, icon: Icon, end }) => (
+            {visibleItems.map(({ to, label, icon: Icon, end }) => (
               <li key={to}>
                 <NavLink
                   to={to}
@@ -109,7 +138,7 @@ export function Sidebar({ workshop }: SidebarProps) {
             </div>
             <div className={REVEAL}>
               <p className="text-sm font-semibold text-slate-900 dark:text-white">
-                Administrador
+                {ROLE_LABELS[role]}
               </p>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 Sesión autenticada
